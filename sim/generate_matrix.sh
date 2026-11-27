@@ -237,10 +237,9 @@ for track in 2 3 4; do
     done
 done
 
-# ============================================================
-# 14. Color menu and picker screens
-# ============================================================
-shot "color_menu.png" --screen color-menu --menu-player 0
+shot "player_settings_page1.png" --screen player-settings-page1 --menu-player 0
+shot "player_settings_page2.png" --screen player-settings-page2 --menu-player 0
+shot "partner_commander_menu.png" --screen player-partner-menu --menu-player 0
 shot "color_picker.png" --screen color-picker --menu-player 0
 
 # ============================================================

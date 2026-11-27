@@ -317,13 +317,19 @@ static void handle_swipe_navigation(knob_swipe_direction_t direction, lv_obj_t *
 
 static void handle_back_navigation(lv_obj_t *screen)
 {
+    if (settings_handle_back(screen)) return;
+    if (screen == screen_player_name) {
+        if (!name_screen_handle_back())
+            player_settings_handle_back(screen);
+        return;
+    }
+    if (player_settings_handle_back(screen)) return;
+
     if (screen == screen_quad_menu && previous_screen != NULL) {
         refresh_multiplayer_ui();
         lv_scr_load(previous_screen);
     } else if (screen == screen_tools_menu) {
         lv_scr_load(screen_quad_menu);
-    } else if (settings_handle_back(screen)) {
-        /* settings pages and their sub-screens (brightness, battery) */
     } else if (screen == screen_dice) {
         lv_scr_load(screen_tools_menu);
     } else if (screen == screen_damage_log) {
@@ -340,21 +346,12 @@ static void handle_back_navigation(lv_obj_t *screen)
         lv_scr_load(screen_game_mode_menu);
     } else if (screen == screen_player_menu) {
         back_to_main();
-    } else if (screen == screen_player_name) {
-        if (!name_screen_handle_back())
-            open_player_menu(menu_player);
     } else if (screen == screen_counter_menu) {
         open_player_menu(menu_player);
     } else if (screen == screen_counter_edit) {
         open_counter_menu();
     } else if (screen == screen_player_all_damage) {
         open_player_menu(menu_player);
-    } else if (screen == screen_player_partner_menu) {
-        open_player_menu(menu_player);
-    } else if (screen == screen_player_color_menu) {
-        open_player_menu(menu_player);
-    } else if (screen == screen_player_color_picker) {
-        load_screen_if_needed(screen_player_color_menu);
     } else if (screen == screen_mana) {
         mana_discard_preview();
         lv_scr_load(screen_tools_menu);
@@ -402,7 +399,8 @@ static void menu_facing_hook_screens(void)
         screen_player_menu, screen_eliminated_player_menu,
         screen_player_all_damage, screen_player_partner_menu,
         screen_counter_menu, screen_counter_edit,
-        screen_player_color_menu, screen_player_color_picker,
+        player_settings_pages[0], player_settings_pages[1],
+        screen_player_color_picker,
         screen_player_name, screen_select, screen_damage,
     };
     size_t i;
@@ -437,7 +435,7 @@ void knob_gui(void)
     build_player_partner_menu_screen();
     build_counter_menu_screen();
     build_counter_edit_screen();
-    build_player_color_menu_screen();
+    build_player_settings_menu_screen();
     build_player_color_picker_screen();
     build_select_screen();
     build_damage_screen();
@@ -542,8 +540,9 @@ static void handle_knob_event(knob_event_t k)
     }
     else if (k == KNOB_LEFT || k == KNOB_RIGHT)
     {
-        /* Settings pages: knob flips between pages (no-op elsewhere) */
-        settings_knob_page(k == KNOB_RIGHT ? +1 : -1);
+        int dir = k == KNOB_RIGHT ? +1 : -1;
+        if (!player_settings_knob_page(dir))
+            settings_knob_page(dir);
     }
 }
 

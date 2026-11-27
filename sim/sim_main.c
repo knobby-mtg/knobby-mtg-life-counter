@@ -150,7 +150,12 @@ static void nav_counter_edit(void) {
     refresh_counter_edit_ui();
     lv_scr_load(screen_counter_edit);
 }
-static void nav_color_menu(void)   { load_screen_if_needed(screen_player_color_menu); }
+static void nav_player_settings_page1(void) { open_player_settings_page(1); }
+static void nav_player_settings_page2(void) { open_player_settings_page(2); }
+static void nav_player_partner_menu(void) {
+    refresh_player_partner_menu_ui();
+    load_screen_if_needed(screen_player_partner_menu);
+}
 static void nav_color_picker(void) {
     player_color_index[menu_player] = 5;  /* show Orange as example */
     load_screen_if_needed(screen_player_color_picker);
@@ -182,7 +187,9 @@ static const screen_entry_t all_screens[] = {
     {"all-damage",    nav_all_damage},
     {"counters-menu", nav_counters_menu},
     {"counter-edit",  nav_counter_edit},
-    {"color-menu",    nav_color_menu},
+    {"player-settings-page1", nav_player_settings_page1},
+    {"player-settings-page2", nav_player_settings_page2},
+    {"player-partner-menu", nav_player_partner_menu},
     {"color-picker",  nav_color_picker},
     {"mana",          nav_mana},
     {NULL, NULL}
@@ -278,7 +285,8 @@ static void print_usage(void)
            "  setting:<id>           Page hosting a setting (e.g. setting:autodim)\n"
            "  brightness battery rotate dice damage-log game-mode custom-life select\n"
            "  damage player-menu rename all-damage counters-menu counter-edit\n"
-           "  color-menu color-picker mana\n"
+           "  player-settings-page1 player-settings-page2 player-partner-menu\n"
+           "  color-picker mana\n"
            "\nIntrospection:\n"
            "  --print-settings-pages Print the number of settings pages and exit\n");
 }
@@ -572,6 +580,8 @@ int main(int argc, char *argv[])
         } \
         if (menu_player_set) { \
             menu_player = menu_player_val; \
+            if (lv_scr_act() == screen_player_partner_menu) \
+                refresh_player_partner_menu_ui(); \
             /* The live flow always enters the commander damage picker and \
                editor via the player menu, which targets the acting player; \
                mirror that so the enemy rows skip them (and so the menu \

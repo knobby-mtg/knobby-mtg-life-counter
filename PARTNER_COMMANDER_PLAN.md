@@ -1,13 +1,13 @@
 # Plan: Partner Commander Support
 
-Add a per-tracked-player "Partner Commander" toggle (long-press on the Commander Damage tile)
-that gives that player a second commander-damage source slot, and gates
+Add a per-tracked-player Partner Commander toggle under Player Settings (page 2), which gives
+that player a second commander-damage source slot and gates
 `COUNTER_TYPE_PARTNER_TAX` per player. Damage rows are computed dynamically per target so a
 4-tracked-player game with all 3 opponents partnered shows exactly 6 rows.
 
 ## Confirmed decisions (from user)
-- Toggle UI: long-press "Commander Damage" tile in the player menu (checkbox + Apply screen,
-  same convention as build_all_damage_screen's cb_include_myself).
+- Toggle UI: Player Settings page 2 > Partner Commander opens the existing checkbox + Apply
+  screen, using the same convention as build_all_damage_screen's cb_include_myself.
 - Both primary and Partner row labels use `player_names` (P1/P2/etc. by default). Distinguish the
   rows with the existing mana icons (`MANA_ICON_COMMANDER` for primary,
   `MANA_ICON_PARTY` for Partner) as small badges, matching the Commander Tax / Partner Tax icons.
@@ -87,17 +87,18 @@ Only tracked players 0..MAX_DISPLAY_PLAYERS-1 can have a partner; untracked extr
   `!player_has_partner[menu_player]`.
 
 ## Phase 4 — Partner Commander toggle UI (depends on Phase 1)
-- `knobby/src/ui_player_menu.c` / `.h`: new `screen_player_partner_menu` (or similar) — checkbox
-  + Apply screen, built the same way as `build_all_damage_screen`'s `cb_include_myself`
-  (checkbox styled with larger hit target, title shows `player_names[menu_player]`).
-- Wire via long-press: in `build_player_menu_screen()`, add
-  `lv_obj_add_event_cb(cmd_damage_btn, event_menu_partner_toggle, LV_EVENT_LONG_PRESSED, NULL)`
-  on the "Commander Damage" tile (`lv_obj_get_child(screen_player_menu, 1)`), same pattern as
-  the existing Rename-tile and Counters-tile long-press wiring.
+- `knobby/src/ui_player_menu.c` / `.h`: place the existing `screen_player_partner_menu`
+  checkbox + Apply pane under Player Settings page 2 > Partner Commander. Page 1 contains
+  Rename, Default Setting, Life Color, and More; page 2 contains Custom Color, Partner
+  Commander, and More.
+- The player-menu's Player Settings tile opens page 1. More and knob left/right wrap between
+  the two pages. Commander Damage remains a short-click action.
 - On Apply: set `player_has_partner[menu_player]`, call `net_sync_commit_player(menu_player)`,
   refresh counter menu gating + multiplayer/1p counter rows, `back_to_main()`.
-- `knobby/knob.c`: add the new screen's `build_*` call to `knob_gui()` alongside the other
-  `build_*` calls (~line 430).
+- `knobby/knob.c` and `knobby/src/settings.c`: include both Player Settings pages and their
+  related sub-screens in the Back and menu-facing behavior.
+- `sim/sim_main.c` / `sim/generate_matrix.sh`: expose page 1, page 2, and the Partner pane
+  for simulator screenshots.
 
 ## Phase 5 — Commander-damage select/damage screen UI (depends on Phase 1, parallel with 2-4)
 - `knobby/src/ui_1p.c`:

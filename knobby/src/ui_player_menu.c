@@ -7,6 +7,8 @@
 #include "ui_1p.h"
 
 // ---------- screens ----------
+enum { PLAYER_SETTINGS_PAGE_COUNT = 2 };
+
 lv_obj_t *screen_player_menu = NULL;
 lv_obj_t *screen_player_all_damage = NULL;
 lv_obj_t *screen_player_partner_menu = NULL;
@@ -15,6 +17,7 @@ lv_obj_t *screen_counter_edit = NULL;
 lv_obj_t *screen_eliminated_player_menu = NULL;
 lv_obj_t *screen_player_color_menu = NULL;
 lv_obj_t *screen_player_color_picker = NULL;
+lv_obj_t *player_settings_pages[PLAYER_SETTINGS_PAGE_COUNT] = {NULL, NULL};
 
 // ---------- widgets ----------
 static lv_obj_t *label_all_damage_title = NULL;
@@ -104,6 +107,46 @@ void refresh_counter_edit_ui(void) {
 void open_player_menu(int player_index) {
   menu_player = player_index;
   load_screen_if_needed(screen_player_menu);
+}
+
+void open_player_settings_page(int page) {
+  if (page < 1 || page > PLAYER_SETTINGS_PAGE_COUNT)
+    return;
+  load_screen_if_needed(player_settings_pages[page - 1]);
+}
+
+bool player_settings_knob_page(int dir) {
+  int next_page;
+  int i;
+
+  for (i = 0; i < PLAYER_SETTINGS_PAGE_COUNT; i++) {
+    if (lv_scr_act() == player_settings_pages[i]) {
+      next_page =
+          (i + (dir < 0 ? PLAYER_SETTINGS_PAGE_COUNT - 1 : 1)) %
+          PLAYER_SETTINGS_PAGE_COUNT;
+      open_player_settings_page(next_page + 1);
+      return true;
+    }
+  }
+  return false;
+}
+
+bool player_settings_handle_back(lv_obj_t *screen) {
+  if (screen == player_settings_pages[0] ||
+      screen == player_settings_pages[1]) {
+    open_player_menu(menu_player);
+    return true;
+  }
+  if (screen == screen_player_name) {
+    open_player_settings_page(1);
+    return true;
+  }
+  if (screen == screen_player_partner_menu ||
+      screen == screen_player_color_picker) {
+    open_player_settings_page(2);
+    return true;
+  }
+  return false;
 }
 
 void refresh_counter_menu_ui(void) {
@@ -206,6 +249,11 @@ static void event_menu_cmd_damage(lv_event_t *e) {
 static void event_menu_partner_toggle(lv_event_t *e) {
   (void)e;
   open_player_partner_menu();
+}
+
+static void event_player_settings_more(lv_event_t *e) {
+  (void)e;
+  player_settings_knob_page(1);
 }
 
 static void event_menu_all_damage(lv_event_t *e) {
@@ -321,9 +369,9 @@ static lv_obj_t *color_picker_name_label = NULL;
 static lv_obj_t *color_picker_title_label = NULL;
 static int color_picker_index = 0;
 
-static void event_menu_color(lv_event_t *e) {
+static void event_menu_player_settings(lv_event_t *e) {
   (void)e;
-  load_screen_if_needed(screen_player_color_menu);
+  open_player_settings_page(1);
 }
 
 static void event_color_default(lv_event_t *e) {
@@ -401,20 +449,14 @@ static void event_color_apply(lv_event_t *e) {
 // ---------- screen builders ----------
 void build_player_menu_screen(void) {
   quad_item_t items[4] = {
-      {"Name/\nColor", event_menu_color, true, LV_EVENT_CLICKED},
+      {"Player\nSettings", event_menu_player_settings, true, LV_EVENT_CLICKED},
       {"Commander\nDamage", event_menu_cmd_damage, true, LV_EVENT_SHORT_CLICKED},
       {"All\nDamage", event_menu_all_damage, true, LV_EVENT_CLICKED},
       {"Counters", event_menu_counters, true, LV_EVENT_SHORT_CLICKED},
   };
-  lv_obj_t *cmd_damage_btn;
   lv_obj_t *counters_btn;
 
   build_quad_screen(&screen_player_menu, items);
-
-  /* Long-press Commander Damage to configure a Partner Commander */
-  cmd_damage_btn = lv_obj_get_child(screen_player_menu, 1);
-  lv_obj_add_event_cb(cmd_damage_btn, event_menu_partner_toggle,
-                      LV_EVENT_LONG_PRESSED, NULL);
 
   /* Long-press Counters to manually eliminate */
   counters_btn = lv_obj_get_child(screen_player_menu, 3);
@@ -609,15 +651,22 @@ void build_counter_edit_screen(void) {
   lv_obj_align(btn, LV_ALIGN_BOTTOM_MID, 0, -46);
 }
 
-// ---------- per-player color screens ----------
-void build_player_color_menu_screen(void) {
-  quad_item_t items[4] = {
+void build_player_settings_menu_screen(void) {
+  quad_item_t page_1_items[4] = {
       {"Rename", event_menu_rename, true, LV_EVENT_SHORT_CLICKED},
       {"Default\nSetting", event_color_default, true, LV_EVENT_CLICKED},
       {"Life\nColor", event_color_life, true, LV_EVENT_CLICKED},
-      {"Custom\nColor", event_color_custom, true, LV_EVENT_CLICKED},
+      {"More", event_player_settings_more, true, LV_EVENT_CLICKED},
   };
-  build_quad_screen(&screen_player_color_menu, items);
+  quad_item_t page_2_items[4] = {
+      {"Custom\nColor", event_color_custom, true, LV_EVENT_CLICKED},
+      {"Partner\nCommander", event_menu_partner_toggle, true, LV_EVENT_CLICKED},
+      {"", NULL, false, LV_EVENT_CLICKED},
+      {"More", event_player_settings_more, true, LV_EVENT_CLICKED},
+  };
+  build_quad_screen(&screen_player_color_menu, page_1_items);
+  player_settings_pages[0] = screen_player_color_menu;
+  build_quad_screen(&player_settings_pages[1], page_2_items);
 
   /* Long-press Rename to rename all players sequentially */
   lv_obj_t *name_btn = lv_obj_get_child(screen_player_color_menu, 0);
