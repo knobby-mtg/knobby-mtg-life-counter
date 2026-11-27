@@ -8,10 +8,11 @@ that gives that player a second commander-damage source slot, and gates
 ## Confirmed decisions (from user)
 - Toggle UI: long-press "Commander Damage" tile in the player menu (checkbox + Apply screen,
   same convention as build_all_damage_screen's cb_include_myself).
-- Partner row label: just "P2" (no text suffix) — distinguish primary vs partner rows by
-  reusing the existing mana icons (MANA_ICON_COMMANDER for primary, MANA_ICON_PARTY for partner)
-  as a small badge on the row, matching counter_definitions icons already used for
-  Commander Tax / Partner Tax.
+- Primary row labels use `player_names` (P1/P2/etc. by default); Partner row labels are exactly
+  "Partner". Distinguish the rows with the existing mana icons (`MANA_ICON_COMMANDER` for primary,
+  `MANA_ICON_PARTY` for Partner) as small badges, matching the Commander Tax / Partner Tax icons.
+- Damage-log text for Partner damage is "P1's Partner dealt 3 damage to P2"; primary damage uses
+  "P1 dealt 3 damage to P2".
 - Partner flag must ride in Table Sync (all devices must agree on row layout) — bump
   KNOBBY_NET_VERSION 1 -> 2. Accepted tradeoff: old/new firmware won't sync until all updated.
 
@@ -20,12 +21,11 @@ Only tracked players 0..MAX_DISPLAY_PLAYERS-1 can have a partner; untracked extr
 4..7 in solo/"track fewer than num" modes never get partner rows.
 
 - `knobby/src/game.h` / `game.c`: new `bool player_has_partner[MAX_DISPLAY_PLAYERS]` (RAM-only,
-  same tier/reset behavior as `player_has_override` — NOT persisted to NVS, resets on reboot,
-  survives `knob_life_reset()` same as player colors do today).
+  NOT persisted to NVS; cleared on reboot/init and `knob_life_reset()`/new game).
 - New `int cmd_damage_partner_totals[MAX_DISPLAY_PLAYERS][MAX_DISPLAY_PLAYERS]` parallel to
   existing `cmd_damage_totals[MAX_GAME_PLAYERS][MAX_DISPLAY_PLAYERS]` (source x target), storing
-  damage dealt by each tracked source's *partner* commander. Only ever written when
-  `player_has_partner[source]` true, but always safe to read (0 if unused).
+  damage dealt by each tracked source's *partner* commander. Partner damage totals are preserved
+  while the source's partner is disabled and restored when re-enabled; they are cleared on reset.
 - `knobby/src/types.h`: new `#define MAX_CMD_DAMAGE_ROWS (MAX_ENEMY_COUNT + MAX_DISPLAY_PLAYERS - 1)`
   (7 + 3 = 10) — worst case: up to 7 opponent slots (solo-vs-many mode) plus up to 3 extra partner
   rows from tracked opponents. The common 4-tracked-all-partnered case yields exactly 6.
@@ -50,13 +50,13 @@ Only tracked players 0..MAX_DISPLAY_PLAYERS-1 can have a partner; untracked extr
   - `elimination_action_t.source` (int, game.c) — same 0x40 bit trick.
   - `undo_cmd_damage` gains an `is_partner` bool derived from decoding that bit at each call site
     (damage_log.c line ~114, game.c undo_elimination_action line ~154).
-- `check_player_elimination()` 21-damage scan: also scan `cmd_damage_partner_totals[i][player]`
-  for `i` in `0..MAX_DISPLAY_PLAYERS-1` (per-commander independent threshold — this matches
-  actual MTG rules, partner damage does NOT combine with primary for the 21 total).
+- `check_player_elimination()` 21-damage scan: scan `cmd_damage_partner_totals[i][player]` only
+  when `player_has_partner[i]` is true. Primary and Partner damage each have their own independent
+  21-damage threshold; Partner damage never combines with primary damage.
 - `manual_uneliminate_player()`'s cmd-damage clamp-to-20 loop: mirror for the partner array.
-- `knob_life_reset()` / `knob_life_init()`: `memset(cmd_damage_partner_totals, 0, ...)` alongside
-  the existing `cmd_damage_totals` reset. Do NOT reset `player_has_partner[]` here (same
-  session-persists-until-reboot tier as player colors).
+- `knob_life_reset()` / `knob_life_init()`: clear `player_has_partner[]` and
+  `cmd_damage_partner_totals`. Life reset also clears all counters, including Partner Tax, and
+  bumps the sync epoch. Toggling Partner off does not clear Partner damage or Partner Tax totals.
 
 ## Phase 2 — Table Sync protocol (depends on Phase 1)
 - `knobby/src/net_sync.h`: add `uint8_t cmd_damage_partner[NET_SYNC_MAX_PLAYERS]` to
@@ -77,6 +77,8 @@ Only tracked players 0..MAX_DISPLAY_PLAYERS-1 can have a partner; untracked extr
   - `refresh_1p_counters()` in `knobby/src/ui_1p.c` (line ~139).
   - `refresh_counter_rows()` in `knobby/src/ui_mp.c` (line ~375) — `player_index` param already
     available.
+- Partner Tax is hidden/disabled while Partner is off, but its stored counter value is preserved
+  and shown again when Partner is re-enabled.
 - `knobby/src/ui_player_menu.c`: new `refresh_counter_menu_ui()` — greys out/disables the Partner
   Tax tile (`lv_obj_get_child(screen_counter_menu, 1)`, its icon + label children) using the same
   visual treatment `build_quad_screen` applies to disabled tiles (bg `0x111111`/60% opa, text
@@ -102,10 +104,9 @@ Only tracked players 0..MAX_DISPLAY_PLAYERS-1 can have a partner; untracked extr
   - Resize `select_rows[]`, `label_enemy_name[]`, `label_enemy_damage[]`, `enemies[]` to
     `MAX_CMD_DAMAGE_ROWS`; update the creation loop in `build_select_screen()` and the hide loop
     in `refresh_select_ui()` from `MAX_ENEMY_COUNT` to `MAX_CMD_DAMAGE_ROWS`.
-  - `style_select_entry(i, player_index)`: add a small icon badge using `get_cmd_row_is_partner(i)`
-    to pick `MANA_ICON_COMMANDER` vs `MANA_ICON_PARTY` (same icons/font as
-    `counter_definitions[COUNTER_TYPE_COMMANDER_TAX/PARTNER_TAX]`), rendered small in a corner of
-    the row box. Player name stays just "P2" (no text suffix) per decision above.
+  - `style_select_entry(i, player_index)`: use `get_cmd_row_is_partner(i)` to label Partner rows
+    exactly "Partner", otherwise use `player_names[player_index]`. Add a small corner badge using
+    the existing Commander / Partner mana icons.
   - `refresh_damage_ui()` / `open_damage_screen()`: same icon badge on the per-row damage entry
     screen next to `label_damage_title`.
   - The existing dynamic grid math in `refresh_select_ui()` (2 cols, computed rows/height) already
@@ -126,7 +127,8 @@ Only tracked players 0..MAX_DISPLAY_PLAYERS-1 can have a partner; untracked extr
 - `knobby/knob.c` — register new screen builder in `knob_gui()`.
 
 ## Verification
-1. `arduino-cli compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio" knobby`
+1. `make firmware` (uses the repository's custom partition scheme), or compile with
+   `--fqbn "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio,PartitionScheme=custom" knobby`
 2. sim build (sim-web.sh / sim/Makefile) — shared `knobby/src/*.c` must also compile there.
 3. Manual: 4p game, enable partner on 2-3 players, confirm 6-slot grid on a target facing all-
    partnered opponents; Partner Tax hidden/disabled for non-partner players in the counter menu
@@ -138,8 +140,8 @@ Only tracked players 0..MAX_DISPLAY_PLAYERS-1 can have a partner; untracked extr
 ## Scope boundaries
 - Partner applies only to the 4 tracked/displayed players — untracked extra opponents (5th-8th,
   solo-vs-many mode) never get a partner toggle or partner rows.
-- No new persisted (NVS) setting — matches existing player-color-override precedent (RAM-only,
-  resets on power cycle, survives in-session game reset).
+- No new persisted (NVS) setting. Partner enablement and damage totals clear on reboot/init and
+  life reset/new game.
 - 21-damage lethal threshold applies per-commander independently (primary and partner tracked
   separately), matching actual MTG rules — not summed.
 - Not fixing select-screen grid density for the rare >6-row combined solo+partner edge case.

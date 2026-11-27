@@ -350,7 +350,7 @@ int main(int argc, char *argv[])
     int counter_player_val = 0;
     int counter_delta_val = 0;
     int counter_delta_set = 0;
-    int enemy_damage_values[MAX_ENEMY_COUNT] = {0};
+    int enemy_damage_values[MAX_CMD_DAMAGE_ROWS] = {0};
     int enemy_damage_set = 0;
     int damage_delta_val = 0;
     int damage_delta_set = 0;
@@ -450,7 +450,7 @@ int main(int argc, char *argv[])
             counter_delta_val = atoi(argv[++i]);
             counter_delta_set = 1;
         } else if (strcmp(argv[i], "--enemy-damage") == 0 && i + 1 < argc) {
-            parse_csv_ints(argv[++i], enemy_damage_values, MAX_ENEMY_COUNT);
+            parse_csv_ints(argv[++i], enemy_damage_values, MAX_CMD_DAMAGE_ROWS);
             enemy_damage_set = 1;
         } else if (strcmp(argv[i], "--damage-delta") == 0 && i + 1 < argc) {
             damage_delta_val = atoi(argv[++i]);
@@ -582,7 +582,7 @@ int main(int argc, char *argv[])
             menu_facing_refresh(); \
         } \
         if (enemy_damage_set) { \
-            for (i = 0; i < MAX_ENEMY_COUNT; i++) \
+            for (i = 0; i < MAX_CMD_DAMAGE_ROWS; i++) \
                 enemies[i].damage = enemy_damage_values[i]; \
             damage_enter(); /* values are committed state, not a pending dial */ \
             refresh_select_ui(); \

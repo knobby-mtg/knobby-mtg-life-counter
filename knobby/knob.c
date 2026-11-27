@@ -349,6 +349,8 @@ static void handle_back_navigation(lv_obj_t *screen)
         open_counter_menu();
     } else if (screen == screen_player_all_damage) {
         open_player_menu(menu_player);
+    } else if (screen == screen_player_partner_menu) {
+        open_player_menu(menu_player);
     } else if (screen == screen_player_color_menu) {
         open_player_menu(menu_player);
     } else if (screen == screen_player_color_picker) {
@@ -398,7 +400,8 @@ static void menu_facing_hook_screens(void)
 {
     lv_obj_t *scoped[] = {
         screen_player_menu, screen_eliminated_player_menu,
-        screen_player_all_damage, screen_counter_menu, screen_counter_edit,
+        screen_player_all_damage, screen_player_partner_menu,
+        screen_counter_menu, screen_counter_edit,
         screen_player_color_menu, screen_player_color_picker,
         screen_player_name, screen_select, screen_damage,
     };
@@ -431,6 +434,7 @@ void knob_gui(void)
     build_eliminated_player_menu_screen();
     build_rename_screen();
     build_all_damage_screen();
+    build_player_partner_menu_screen();
     build_counter_menu_screen();
     build_counter_edit_screen();
     build_player_color_menu_screen();
