@@ -207,8 +207,7 @@ static void style_select_entry(int i, int player_index)
     const counter_definition_t *definition = get_counter_definition(
         is_partner ? COUNTER_TYPE_PARTNER_TAX : COUNTER_TYPE_COMMANDER_TAX);
 
-    lv_label_set_text(label_enemy_name[i],
-                      is_partner ? "Partner" : player_names[player_index]);
+    lv_label_set_text(label_enemy_name[i], player_names[player_index]);
     lv_label_set_text(label_enemy_badge[i],
                       definition != NULL && definition->icon_text != NULL
                           ? definition->icon_text : "");
@@ -307,8 +306,7 @@ void refresh_damage_ui(void)
         is_partner ? COUNTER_TYPE_PARTNER_TAX : COUNTER_TYPE_COMMANDER_TAX);
     bg_color = get_player_active_color(player_index);
     text_color = get_player_text_color(player_index);
-    lv_label_set_text(label_damage_title,
-                      is_partner ? "Partner" : player_names[player_index]);
+    lv_label_set_text(label_damage_title, player_names[player_index]);
     lv_label_set_text(label_damage_badge,
                       definition != NULL && definition->icon_text != NULL
                           ? definition->icon_text : "");

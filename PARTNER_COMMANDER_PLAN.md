@@ -8,8 +8,8 @@ that gives that player a second commander-damage source slot, and gates
 ## Confirmed decisions (from user)
 - Toggle UI: long-press "Commander Damage" tile in the player menu (checkbox + Apply screen,
   same convention as build_all_damage_screen's cb_include_myself).
-- Primary row labels use `player_names` (P1/P2/etc. by default); Partner row labels are exactly
-  "Partner". Distinguish the rows with the existing mana icons (`MANA_ICON_COMMANDER` for primary,
+- Both primary and Partner row labels use `player_names` (P1/P2/etc. by default). Distinguish the
+  rows with the existing mana icons (`MANA_ICON_COMMANDER` for primary,
   `MANA_ICON_PARTY` for Partner) as small badges, matching the Commander Tax / Partner Tax icons.
 - Damage-log text for Partner damage is "P1's Partner dealt 3 damage to P2"; primary damage uses
   "P1 dealt 3 damage to P2".
@@ -104,8 +104,8 @@ Only tracked players 0..MAX_DISPLAY_PLAYERS-1 can have a partner; untracked extr
   - Resize `select_rows[]`, `label_enemy_name[]`, `label_enemy_damage[]`, `enemies[]` to
     `MAX_CMD_DAMAGE_ROWS`; update the creation loop in `build_select_screen()` and the hide loop
     in `refresh_select_ui()` from `MAX_ENEMY_COUNT` to `MAX_CMD_DAMAGE_ROWS`.
-  - `style_select_entry(i, player_index)`: use `get_cmd_row_is_partner(i)` to label Partner rows
-    exactly "Partner", otherwise use `player_names[player_index]`. Add a small corner badge using
+  - `style_select_entry(i, player_index)`: use `player_names[player_index]` for both primary and
+    Partner rows. Use `get_cmd_row_is_partner(i)` only to select a small corner badge:
     the existing Commander / Partner mana icons.
   - `refresh_damage_ui()` / `open_damage_screen()`: same icon badge on the per-row damage entry
     screen next to `label_damage_title`.
