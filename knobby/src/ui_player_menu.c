@@ -141,9 +141,12 @@ bool player_settings_handle_back(lv_obj_t *screen) {
     open_player_settings_page(1);
     return true;
   }
-  if (screen == screen_player_partner_menu ||
-      screen == screen_player_color_picker) {
+  if (screen == screen_player_partner_menu) {
     open_player_settings_page(2);
+    return true;
+  }
+  if (screen == screen_player_color_picker) {
+    open_player_settings_page(1);
     return true;
   }
   return false;
@@ -654,13 +657,13 @@ void build_counter_edit_screen(void) {
 void build_player_settings_menu_screen(void) {
   quad_item_t page_1_items[4] = {
       {"Rename", event_menu_rename, true, LV_EVENT_SHORT_CLICKED},
-      {"Default\nSetting", event_color_default, true, LV_EVENT_CLICKED},
       {"Life\nColor", event_color_life, true, LV_EVENT_CLICKED},
+      {"Custom\nColor", event_color_custom, true, LV_EVENT_CLICKED},
       {"More", event_player_settings_more, true, LV_EVENT_CLICKED},
   };
   quad_item_t page_2_items[4] = {
-      {"Custom\nColor", event_color_custom, true, LV_EVENT_CLICKED},
       {"Partner\nCommander", event_menu_partner_toggle, true, LV_EVENT_CLICKED},
+      {"Default\nSettings", event_color_default, true, LV_EVENT_CLICKED},
       {"", NULL, false, LV_EVENT_CLICKED},
       {"More", event_player_settings_more, true, LV_EVENT_CLICKED},
   };

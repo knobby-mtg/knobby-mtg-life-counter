@@ -89,8 +89,8 @@ Only tracked players 0..MAX_DISPLAY_PLAYERS-1 can have a partner; untracked extr
 ## Phase 4 — Partner Commander toggle UI (depends on Phase 1)
 - `knobby/src/ui_player_menu.c` / `.h`: place the existing `screen_player_partner_menu`
   checkbox + Apply pane under Player Settings page 2 > Partner Commander. Page 1 contains
-  Rename, Default Setting, Life Color, and More; page 2 contains Custom Color, Partner
-  Commander, and More.
+  Rename, Life Color, Custom Color, and More; page 2 contains Partner Commander, Default
+  Settings, and More.
 - The player-menu's Player Settings tile opens page 1. More and knob left/right wrap between
   the two pages. Commander Damage remains a short-click action.
 - On Apply: set `player_has_partner[menu_player]`, call `net_sync_commit_player(menu_player)`,
