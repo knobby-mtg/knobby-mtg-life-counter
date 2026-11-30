@@ -241,6 +241,27 @@ shot "player_settings_page1.png" --screen player-settings-page1 --menu-player 0
 shot "player_settings_page2.png" --screen player-settings-page2 --menu-player 0
 shot "partner_commander_menu.png" --screen player-partner-menu --menu-player 0
 shot "color_picker.png" --screen color-picker --menu-player 0
+shot "counter_menu_partner_enabled.png" --screen counters-menu \
+    --menu-player 0 --partner-players 1,0,0,0
+shot "counter_menu_partner_disabled.png" --screen counters-menu \
+    --menu-player 0 --partner-players 0,0,0,0
+shot "counter_edit_partner_tax.png" --screen counter-edit \
+    --counter-type 1 --counter-value 5 --counter-player 0 \
+    --partner-players 1,0,0,0
+shot "partner_select_4p.png" --screen select --players 4 --track 4 \
+    --menu-player 0 --partner-players 1,1,1,1 \
+    --names Maya,Leah,Kyle,Devin --enemy-damage 5,12,14,8,21,3
+shot "partner_damage_edit_4p.png" --screen damage --players 4 --track 4 \
+    --menu-player 0 --partner-players 1,1,1,1 \
+    --names Maya,Leah,Kyle,Devin --enemy-damage 5,12,14,8,21,3 \
+    --damage-row 1
+shot "partner_counters_1p.png" --screen 1p --track 1 \
+    --partner-players 1,0,0,0 --partner-counters 5,0,0,0
+shot "partner_counters_4p.png" --screen 4p --track 4 \
+    --partner-players 1,1,1,1 --partner-counters 5,4,3,2 \
+    --names Maya,Leah,Kyle,Devin
+shot "partner_damage_log.png" --screen damage-log --partner-log \
+    --names Maya,Leah,Kyle,Devin
 
 # ============================================================
 # 15. Settings: every toggle in every state, page-agnostic.
