@@ -34,7 +34,7 @@ jobs:
           path: |
             ~/.arduino15/packages
             ~/Arduino/libraries
-          key: ${{ runner.os }}-arduino-deps-esp32-3.3.13-${{ hashFiles('README.md') }}
+          key: ${{ runner.os }}-arduino-deps-esp32-3.3.13-${{ hashFiles('Makefile', 'CONTRIBUTING.md') }}
           restore-keys: |
             ${{ runner.os }}-arduino-deps-esp32-3.3.13-
 
