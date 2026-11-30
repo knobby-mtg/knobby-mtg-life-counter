@@ -20,9 +20,9 @@ Install [arduino-cli](https://docs.arduino.cc/arduino-cli/installation/)
 arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
 arduino-cli core install esp32:esp32@3.3.13 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
 arduino-cli lib install lvgl@8.3.11
-arduino-cli lib install ESP32_Display_Panel@1.0.0
-arduino-cli lib install ESP32_IO_Expander@1.0.1
-arduino-cli lib install esp-lib-utils@0.1.2
+arduino-cli lib install ESP32_Display_Panel@1.0.5
+arduino-cli lib install ESP32_IO_Expander@1.1.1
+arduino-cli lib install esp-lib-utils@0.2.3
 ```
 
 **Compile:**

@@ -12,9 +12,9 @@ FQBN        := esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,USBMode=hwcdc,CDCOnBo
 EXTRA_URLS  := https://espressif.github.io/arduino-esp32/package_esp32_index.json
 ESP32_CORE  := esp32:esp32@3.3.13
 LVGL_LIB    := lvgl@8.3.11
-DISPLAY_LIB := ESP32_Display_Panel@1.0.0
-IO_EXP_LIB  := ESP32_IO_Expander@1.0.1
-UTILS_LIB   := esp-lib-utils@0.1.2
+DISPLAY_LIB := ESP32_Display_Panel@1.0.5
+IO_EXP_LIB  := ESP32_IO_Expander@1.1.1
+UTILS_LIB   := esp-lib-utils@0.2.3
 
 .PHONY: help firmware firmware-flash firmware-deps check-arduino \
         screenshot generate-matrix sim sim-gui sim-clean clean
