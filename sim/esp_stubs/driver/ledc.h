@@ -8,7 +8,11 @@ typedef enum { LEDC_HIGH_SPEED_MODE = 0, LEDC_LOW_SPEED_MODE } ledc_mode_t;
 typedef enum { LEDC_TIMER_0 = 0, LEDC_TIMER_1, LEDC_TIMER_2, LEDC_TIMER_3 } ledc_timer_t;
 typedef enum { LEDC_CHANNEL_0 = 0, LEDC_CHANNEL_1, LEDC_CHANNEL_2, LEDC_CHANNEL_3 } ledc_channel_t;
 typedef enum { LEDC_TIMER_1_BIT = 1, LEDC_TIMER_10_BIT = 10, LEDC_TIMER_13_BIT = 13 } ledc_timer_bit_t;
-typedef enum { LEDC_AUTO_CLK = 0, LEDC_USE_RTC8M_CLK = 1 } ledc_clk_cfg_t;
+typedef enum {
+  LEDC_AUTO_CLK = 0,
+  LEDC_USE_RTC8M_CLK = 1,
+  LEDC_USE_RC_FAST_CLK = LEDC_USE_RTC8M_CLK
+} ledc_clk_cfg_t;
 typedef enum { LEDC_INTR_DISABLE = 0 } ledc_intr_type_t;
 
 typedef struct {

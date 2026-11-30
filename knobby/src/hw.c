@@ -178,7 +178,7 @@ static void brightness_init(void)
         .duty_resolution = BACKLIGHT_LEDC_RES,
         .timer_num = BACKLIGHT_LEDC_TIMER,
         .freq_hz = BACKLIGHT_LEDC_FREQ,
-        .clk_cfg = LEDC_USE_RTC8M_CLK
+        .clk_cfg = LEDC_USE_RC_FAST_CLK
     };
     ledc_timer_config(&ledc_timer);
 

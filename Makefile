@@ -10,10 +10,10 @@ MAKE ?= make
 # ARDUINO_CLI is set by config.mk (defaults to 'arduino-cli' in PATH)
 FQBN        := esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio,PartitionScheme=custom
 EXTRA_URLS  := https://espressif.github.io/arduino-esp32/package_esp32_index.json
-ESP32_CORE  := esp32:esp32@3.3.13
+ESP32_CORE  := esp32:esp32@4.0.0
 LVGL_LIB    := lvgl@8.3.11
-DISPLAY_LIB := ESP32_Display_Panel@1.0.5
-IO_EXP_LIB  := ESP32_IO_Expander@1.1.1
+DISPLAY_LIB := ESP32_Display_Panel@2.0.0
+IO_EXP_LIB  := ESP32_IO_Expander@2.0.0
 UTILS_LIB   := esp-lib-utils@0.2.3
 PYTHON      ?= python
 
