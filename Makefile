@@ -15,8 +15,9 @@ LVGL_LIB    := lvgl@8.3.11
 DISPLAY_LIB := ESP32_Display_Panel@1.0.5
 IO_EXP_LIB  := ESP32_IO_Expander@1.1.1
 UTILS_LIB   := esp-lib-utils@0.2.3
+PYTHON      ?= python
 
-.PHONY: help firmware firmware-flash firmware-deps check-arduino \
+.PHONY: help firmware firmware-flash firmware-deps generate-build-info check-arduino \
         screenshot generate-matrix sim sim-gui sim-clean clean
 
 help:
@@ -62,7 +63,10 @@ firmware-deps: check-arduino
 	$(ARDUINO_CLI) lib install $(IO_EXP_LIB)
 	$(ARDUINO_CLI) lib install $(UTILS_LIB)
 
-firmware: check-arduino
+generate-build-info:
+	$(PYTHON) tools/generate_build_info.py --makefile Makefile --output knobby/build_info.h
+
+firmware: check-arduino generate-build-info
 	$(ARDUINO_CLI) compile --fqbn "$(FQBN)" knobby
 
 firmware-flash: check-arduino

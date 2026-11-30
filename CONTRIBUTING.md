@@ -25,6 +25,9 @@ arduino-cli lib install ESP32_IO_Expander@1.1.1
 arduino-cli lib install esp-lib-utils@0.2.3
 ```
 
+The Makefile records the exact dependency versions. `make firmware` generates
+the in-app build information automatically.
+
 **Compile:**
 ```bash
 arduino-cli compile \

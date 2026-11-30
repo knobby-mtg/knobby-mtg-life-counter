@@ -47,6 +47,9 @@ jobs:
           arduino-cli lib install ESP32_IO_Expander@1.1.1
           arduino-cli lib install esp-lib-utils@0.2.3
 
+      - name: Generate build information
+        run: python3 tools/generate_build_info.py --makefile Makefile --output knobby/build_info.h
+
       - name: Compile with arduino-cli
         run: |
           arduino-cli compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio,PartitionScheme=custom" --export-binaries knobby
