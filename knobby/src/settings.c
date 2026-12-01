@@ -301,9 +301,11 @@ static bool screen_is_player_menu(lv_obj_t *screen)
     return screen == screen_player_menu ||
            screen == screen_eliminated_player_menu ||
            screen == screen_player_all_damage ||
+           screen == screen_player_partner_menu ||
            screen == screen_counter_menu ||
            screen == screen_counter_edit ||
-           screen == screen_player_color_menu ||
+           screen == player_settings_pages[0] ||
+           screen == player_settings_pages[1] ||
            screen == screen_player_color_picker ||
            screen == screen_player_name ||
            screen == screen_select ||

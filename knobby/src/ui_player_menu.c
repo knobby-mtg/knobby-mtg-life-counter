@@ -7,19 +7,25 @@
 #include "ui_1p.h"
 
 // ---------- screens ----------
+enum { PLAYER_SETTINGS_PAGE_COUNT = 2 };
+
 lv_obj_t *screen_player_menu = NULL;
 lv_obj_t *screen_player_all_damage = NULL;
+lv_obj_t *screen_player_partner_menu = NULL;
 lv_obj_t *screen_counter_menu = NULL;
 lv_obj_t *screen_counter_edit = NULL;
 lv_obj_t *screen_eliminated_player_menu = NULL;
 lv_obj_t *screen_player_color_menu = NULL;
 lv_obj_t *screen_player_color_picker = NULL;
+lv_obj_t *player_settings_pages[PLAYER_SETTINGS_PAGE_COUNT] = {NULL, NULL};
 
 // ---------- widgets ----------
 static lv_obj_t *label_all_damage_title = NULL;
 static lv_obj_t *label_all_damage_value = NULL;
 static lv_obj_t *label_all_damage_hint = NULL;
 static lv_obj_t *cb_include_myself = NULL;
+static lv_obj_t *label_partner_title = NULL;
+static lv_obj_t *cb_enable_partner = NULL;
 static lv_obj_t *label_counter_edit_title = NULL;
 static lv_obj_t *label_counter_edit_value = NULL;
 static lv_obj_t *label_counter_edit_hint = NULL;
@@ -28,6 +34,7 @@ static lv_obj_t *label_counter_edit_delta = NULL;
 
 // ---------- forward declarations ----------
 static void open_all_damage_screen(void);
+static void open_player_partner_menu(void);
 static void open_counter_edit_screen(counter_type_t type);
 
 // ---------- refresh ----------
@@ -102,7 +109,88 @@ void open_player_menu(int player_index) {
   load_screen_if_needed(screen_player_menu);
 }
 
-void open_counter_menu(void) { load_screen_if_needed(screen_counter_menu); }
+void open_player_settings_page(int page) {
+  if (page < 1 || page > PLAYER_SETTINGS_PAGE_COUNT)
+    return;
+  load_screen_if_needed(player_settings_pages[page - 1]);
+}
+
+bool player_settings_knob_page(int dir) {
+  int next_page;
+  int i;
+
+  for (i = 0; i < PLAYER_SETTINGS_PAGE_COUNT; i++) {
+    if (lv_scr_act() == player_settings_pages[i]) {
+      next_page =
+          (i + (dir < 0 ? PLAYER_SETTINGS_PAGE_COUNT - 1 : 1)) %
+          PLAYER_SETTINGS_PAGE_COUNT;
+      open_player_settings_page(next_page + 1);
+      return true;
+    }
+  }
+  return false;
+}
+
+bool player_settings_handle_back(lv_obj_t *screen) {
+  if (screen == player_settings_pages[0] ||
+      screen == player_settings_pages[1]) {
+    open_player_menu(menu_player);
+    return true;
+  }
+  if (screen == screen_player_name) {
+    open_player_settings_page(1);
+    return true;
+  }
+  if (screen == screen_player_partner_menu) {
+    open_player_settings_page(2);
+    return true;
+  }
+  if (screen == screen_player_color_picker) {
+    open_player_settings_page(1);
+    return true;
+  }
+  return false;
+}
+
+void refresh_counter_menu_ui(void) {
+  lv_obj_t *partner_btn;
+  lv_obj_t *icon;
+  lv_obj_t *label;
+  bool enabled;
+  lv_color_t text_color;
+
+  if (screen_counter_menu == NULL)
+    return;
+
+  partner_btn = lv_obj_get_child(screen_counter_menu, 1);
+  if (partner_btn == NULL)
+    return;
+
+  enabled = counter_type_available_for_player(
+      menu_player, COUNTER_TYPE_PARTNER_TAX);
+  text_color = enabled ? lv_color_white() : lv_color_hex(0x555555);
+  lv_obj_set_style_bg_color(partner_btn,
+                            enabled ? lv_color_hex(0x1A1A2E)
+                                    : lv_color_hex(0x111111),
+                            0);
+  lv_obj_set_style_bg_opa(partner_btn, enabled ? LV_OPA_COVER : LV_OPA_60, 0);
+  if (enabled)
+    lv_obj_add_flag(partner_btn, LV_OBJ_FLAG_CLICKABLE);
+  else
+    lv_obj_clear_flag(partner_btn, LV_OBJ_FLAG_CLICKABLE);
+
+  icon = lv_obj_get_child(partner_btn, 0);
+  label = lv_obj_get_child(partner_btn, 1);
+  if (icon != NULL)
+    lv_obj_set_style_text_color(icon, text_color, 0);
+  if (label != NULL)
+    lv_obj_set_style_text_color(label, text_color, 0);
+}
+
+void open_counter_menu(void) {
+  refresh_counter_menu_ui();
+  load_screen_if_needed(screen_counter_menu);
+}
 
 static void open_all_damage_screen(void) {
   all_damage_value = 0;
@@ -114,6 +202,27 @@ static void open_all_damage_screen(void) {
   }
   refresh_all_damage_ui();
   load_screen_if_needed(screen_player_all_damage);
+}
+
+void refresh_player_partner_menu_ui(void) {
+  if (menu_player < 0 || menu_player >= MAX_DISPLAY_PLAYERS)
+    return;
+
+  if (label_partner_title != NULL)
+    lv_label_set_text(label_partner_title, player_names[menu_player]);
+  if (cb_enable_partner != NULL) {
+    if (player_has_partner[menu_player])
+      lv_obj_add_state(cb_enable_partner, LV_STATE_CHECKED);
+    else
+      lv_obj_clear_state(cb_enable_partner, LV_STATE_CHECKED);
+  }
+}
+
+static void open_player_partner_menu(void) {
+  if (menu_player < 0 || menu_player >= MAX_DISPLAY_PLAYERS)
+    return;
+  refresh_player_partner_menu_ui();
+  load_screen_if_needed(screen_player_partner_menu);
 }
 
 static void open_counter_edit_screen(counter_type_t type) {
@@ -138,6 +247,16 @@ static void event_menu_cmd_damage(lv_event_t *e) {
   (void)e;
   prepare_cmd_damage_for_player(menu_player);
   open_select_screen();
+}
+
+static void event_menu_partner_toggle(lv_event_t *e) {
+  (void)e;
+  open_player_partner_menu();
+}
+
+static void event_player_settings_more(lv_event_t *e) {
+  (void)e;
+  player_settings_knob_page(1);
 }
 
 static void event_menu_all_damage(lv_event_t *e) {
@@ -174,6 +293,9 @@ static void event_counter_commander_tax(lv_event_t *e) {
 
 static void event_counter_partner_tax(lv_event_t *e) {
   (void)e;
+  if (!counter_type_available_for_player(menu_player,
+                                         COUNTER_TYPE_PARTNER_TAX))
+    return;
   open_counter_edit_screen(COUNTER_TYPE_PARTNER_TAX);
 }
 
@@ -220,15 +342,39 @@ static void event_counter_apply(lv_event_t *e) {
   back_to_main();
 }
 
+static void event_partner_apply(lv_event_t *e) {
+  int i;
+  bool has_partner;
+
+  (void)e;
+  if (menu_player < 0 || menu_player >= MAX_DISPLAY_PLAYERS)
+    return;
+
+  has_partner = cb_enable_partner != NULL &&
+                lv_obj_has_state(cb_enable_partner, LV_STATE_CHECKED);
+  player_has_partner[menu_player] = has_partner;
+  for (i = 0; i < MAX_DISPLAY_PLAYERS; i++) {
+    bool was_eliminated = player_eliminated[i];
+    check_player_elimination(i);
+    if (i != menu_player && was_eliminated != player_eliminated[i])
+      net_sync_commit_player(i);
+  }
+  net_sync_commit_player(menu_player);
+  refresh_player_ui();
+  refresh_select_ui();
+  refresh_counter_menu_ui();
+  back_to_main();
+}
+
 // ---------- per-player color ----------
 static lv_obj_t *color_picker_swatch = NULL;
 static lv_obj_t *color_picker_name_label = NULL;
 static lv_obj_t *color_picker_title_label = NULL;
 static int color_picker_index = 0;
 
-static void event_menu_color(lv_event_t *e) {
+static void event_menu_player_settings(lv_event_t *e) {
   (void)e;
-  load_screen_if_needed(screen_player_color_menu);
+  open_player_settings_page(1);
 }
 
 static void event_color_default(lv_event_t *e) {
@@ -306,15 +452,17 @@ static void event_color_apply(lv_event_t *e) {
 // ---------- screen builders ----------
 void build_player_menu_screen(void) {
   quad_item_t items[4] = {
-      {"Name/\nColor", event_menu_color, true, LV_EVENT_CLICKED},
-      {"Commander\nDamage", event_menu_cmd_damage, true, LV_EVENT_CLICKED},
+      {"Player\nSettings", event_menu_player_settings, true, LV_EVENT_CLICKED},
+      {"Commander\nDamage", event_menu_cmd_damage, true, LV_EVENT_SHORT_CLICKED},
       {"All\nDamage", event_menu_all_damage, true, LV_EVENT_CLICKED},
       {"Counters", event_menu_counters, true, LV_EVENT_SHORT_CLICKED},
   };
+  lv_obj_t *counters_btn;
+
   build_quad_screen(&screen_player_menu, items);
 
   /* Long-press Counters to manually eliminate */
-  lv_obj_t *counters_btn = lv_obj_get_child(screen_player_menu, 3);
+  counters_btn = lv_obj_get_child(screen_player_menu, 3);
   lv_obj_add_event_cb(counters_btn, event_menu_eliminate, LV_EVENT_LONG_PRESSED,
                       NULL);
 }
@@ -343,6 +491,38 @@ void build_eliminated_player_menu_screen(void) {
   lv_obj_t *btn = make_button(screen_eliminated_player_menu, "Undo", 120, 46,
                               event_eliminated_undo);
   lv_obj_align(btn, LV_ALIGN_BOTTOM_MID, 0, -46);
+}
+
+void build_player_partner_menu_screen(void) {
+  lv_obj_t *btn;
+
+  screen_player_partner_menu = lv_obj_create(NULL);
+  lv_obj_set_size(screen_player_partner_menu, 360, 360);
+  lv_obj_set_style_bg_color(screen_player_partner_menu, lv_color_black(), 0);
+  lv_obj_set_style_border_width(screen_player_partner_menu, 0, 0);
+  lv_obj_set_scrollbar_mode(screen_player_partner_menu, LV_SCROLLBAR_MODE_OFF);
+
+  label_partner_title = lv_label_create(screen_player_partner_menu);
+  lv_label_set_text(label_partner_title, "P1");
+  lv_obj_set_style_text_color(label_partner_title, lv_color_white(), 0);
+  lv_obj_set_style_text_font(label_partner_title, &lv_font_montserrat_22, 0);
+  lv_obj_align(label_partner_title, LV_ALIGN_TOP_MID, 0, 30);
+
+  cb_enable_partner = lv_checkbox_create(screen_player_partner_menu);
+  lv_checkbox_set_text(cb_enable_partner, "Enable Partner Commander");
+  lv_obj_set_style_text_color(cb_enable_partner, lv_color_white(), 0);
+  lv_obj_set_style_text_font(cb_enable_partner, &lv_font_montserrat_16, 0);
+  lv_obj_set_style_width(cb_enable_partner, 28, LV_PART_INDICATOR);
+  lv_obj_set_style_height(cb_enable_partner, 28, LV_PART_INDICATOR);
+  lv_obj_set_style_text_font(cb_enable_partner, &lv_font_montserrat_16,
+                             LV_PART_INDICATOR);
+  lv_obj_set_style_pad_all(cb_enable_partner, 10, 0);
+  lv_obj_set_style_pad_column(cb_enable_partner, 12, 0);
+  lv_obj_align(cb_enable_partner, LV_ALIGN_CENTER, 0, 35);
+
+  btn = make_button(screen_player_partner_menu, "Apply", 120, 46,
+                    event_partner_apply);
+  lv_obj_align(btn, LV_ALIGN_BOTTOM_MID, 0, -35);
 }
 
 void build_counter_menu_screen(void) {
@@ -474,15 +654,22 @@ void build_counter_edit_screen(void) {
   lv_obj_align(btn, LV_ALIGN_BOTTOM_MID, 0, -46);
 }
 
-// ---------- per-player color screens ----------
-void build_player_color_menu_screen(void) {
-  quad_item_t items[4] = {
+void build_player_settings_menu_screen(void) {
+  quad_item_t page_1_items[4] = {
       {"Rename", event_menu_rename, true, LV_EVENT_SHORT_CLICKED},
-      {"Default\nSetting", event_color_default, true, LV_EVENT_CLICKED},
       {"Life\nColor", event_color_life, true, LV_EVENT_CLICKED},
       {"Custom\nColor", event_color_custom, true, LV_EVENT_CLICKED},
+      {"More", event_player_settings_more, true, LV_EVENT_CLICKED},
   };
-  build_quad_screen(&screen_player_color_menu, items);
+  quad_item_t page_2_items[4] = {
+      {"Partner\nCommander", event_menu_partner_toggle, true, LV_EVENT_CLICKED},
+      {"Default\nSettings", event_color_default, true, LV_EVENT_CLICKED},
+      {"", NULL, false, LV_EVENT_CLICKED},
+      {"More", event_player_settings_more, true, LV_EVENT_CLICKED},
+  };
+  build_quad_screen(&screen_player_color_menu, page_1_items);
+  player_settings_pages[0] = screen_player_color_menu;
+  build_quad_screen(&player_settings_pages[1], page_2_items);
 
   /* Long-press Rename to rename all players sequentially */
   lv_obj_t *name_btn = lv_obj_get_child(screen_player_color_menu, 0);
