@@ -27,12 +27,14 @@ static lv_obj_t *counter_value_1p[COUNTER_TYPE_COUNT];
 
 // ---------- select UI ----------
 static lv_obj_t *label_select_title = NULL;
-static lv_obj_t *select_rows[MAX_ENEMY_COUNT];
-static lv_obj_t *label_enemy_name[MAX_ENEMY_COUNT];
-static lv_obj_t *label_enemy_damage[MAX_ENEMY_COUNT];
+static lv_obj_t *select_rows[MAX_CMD_DAMAGE_ROWS];
+static lv_obj_t *label_enemy_name[MAX_CMD_DAMAGE_ROWS];
+static lv_obj_t *label_enemy_damage[MAX_CMD_DAMAGE_ROWS];
+static lv_obj_t *label_enemy_badge[MAX_CMD_DAMAGE_ROWS];
 
 // ---------- damage UI ----------
 static lv_obj_t *label_damage_title = NULL;
+static lv_obj_t *label_damage_badge = NULL;
 static lv_obj_t *label_damage_value = NULL;
 static lv_obj_t *label_damage_hint = NULL;
 static lv_obj_t *label_damage_delta = NULL;
@@ -141,7 +143,7 @@ static void refresh_1p_counters(void)
     for (type = 0; type < COUNTER_TYPE_COUNT; type++) {
         if (counter_row_1p[type] == NULL || counter_value_1p[type] == NULL) continue;
 
-        if (!counter_type_is_enabled((counter_type_t)type) ||
+        if (!counter_type_available_for_player(0, (counter_type_t)type) ||
             get_counter_value(0, (counter_type_t)type) <= 0) {
             lv_obj_add_flag(counter_row_1p[type], LV_OBJ_FLAG_HIDDEN);
             continue;
@@ -199,10 +201,16 @@ static bool is_enemy_eliminated(int player_index)
 static void style_select_entry(int i, int player_index)
 {
     char buf[32];
+    bool is_partner = get_cmd_row_is_partner(i);
     lv_color_t text_color = get_player_text_color(player_index);
     bool eliminated = is_enemy_eliminated(player_index);
+    const counter_definition_t *definition = get_counter_definition(
+        is_partner ? COUNTER_TYPE_PARTNER_TAX : COUNTER_TYPE_COMMANDER_TAX);
 
     lv_label_set_text(label_enemy_name[i], player_names[player_index]);
+    lv_label_set_text(label_enemy_badge[i],
+                      definition != NULL && definition->icon_text != NULL
+                          ? definition->icon_text : "");
     snprintf(buf, sizeof(buf), "%d", enemies[i].damage);
     lv_label_set_text(label_enemy_damage[i], buf);
 
@@ -211,12 +219,14 @@ static void style_select_entry(int i, int player_index)
         lv_color_t disabled_text = lv_color_hex(0x808080);
         lv_obj_set_style_text_color(label_enemy_name[i], disabled_text, 0);
         lv_obj_set_style_text_color(label_enemy_damage[i], disabled_text, 0);
+        lv_obj_set_style_text_color(label_enemy_badge[i], disabled_text, 0);
         lv_obj_set_style_bg_color(select_rows[i], disabled_bg, 0);
         lv_obj_set_style_bg_opa(select_rows[i], LV_OPA_COVER, 0);
         lv_obj_clear_flag(select_rows[i], LV_OBJ_FLAG_CLICKABLE);
     } else {
         lv_obj_set_style_text_color(label_enemy_name[i], text_color, 0);
         lv_obj_set_style_text_color(label_enemy_damage[i], text_color, 0);
+        lv_obj_set_style_text_color(label_enemy_badge[i], text_color, 0);
         lv_obj_set_style_bg_color(select_rows[i], get_player_base_color(player_index), 0);
         lv_obj_set_style_bg_opa(select_rows[i], LV_OPA_COVER, 0);
         lv_obj_add_flag(select_rows[i], LV_OBJ_FLAG_CLICKABLE);
@@ -224,6 +234,8 @@ static void style_select_entry(int i, int player_index)
 
     lv_obj_set_style_text_font(label_enemy_name[i], &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_font(label_enemy_damage[i], &lv_font_montserrat_22, 0);
+    lv_obj_set_style_text_font(label_enemy_badge[i], &mana_counter_icons_16, 0);
+    lv_obj_align(label_enemy_badge[i], LV_ALIGN_TOP_LEFT, 5, 3);
     lv_obj_align(label_enemy_name[i], LV_ALIGN_TOP_MID, 0, 4);
     lv_obj_align(label_enemy_damage[i], LV_ALIGN_BOTTOM_MID, 0, -4);
 }
@@ -231,15 +243,28 @@ static void style_select_entry(int i, int player_index)
 void refresh_select_ui(void)
 {
     int i;
-    int n = active_enemy_count;
-    int cols = (n <= 1) ? 1 : SEL_GRID_COLS;
-    int rows_needed = (n + cols - 1) / cols;
-    int grid_w = cols * SEL_BOX_W + (cols - 1) * SEL_BOX_GAP_X;
-    int grid_h = rows_needed * SEL_BOX_H + (rows_needed - 1) * SEL_BOX_GAP_Y;
-    int grid_x = (240 - grid_w) / 2;
-    int grid_y = (260 - grid_h) / 2;
+    int n;
+    int cols;
+    int rows_needed;
+    int grid_w;
+    int grid_h;
+    int grid_x;
+    int grid_y;
 
-    for (i = 0; i < MAX_ENEMY_COUNT; i++) {
+    n = active_enemy_count;
+    if (cmd_damage_target < 0) {
+        n = nvs_get_num_players() - 1;
+        if (n < 0) n = 0;
+        if (n > MAX_ENEMY_COUNT) n = MAX_ENEMY_COUNT;
+    }
+    cols = (n <= 1) ? 1 : SEL_GRID_COLS;
+    rows_needed = (n + cols - 1) / cols;
+    grid_w = cols * SEL_BOX_W + (cols - 1) * SEL_BOX_GAP_X;
+    grid_h = rows_needed * SEL_BOX_H + (rows_needed - 1) * SEL_BOX_GAP_Y;
+    grid_x = (240 - grid_w) / 2;
+    grid_y = (260 - grid_h) / 2;
+
+    for (i = 0; i < MAX_CMD_DAMAGE_ROWS; i++) {
         if (select_rows[i] == NULL) continue;
 
         if (i < n) {
@@ -270,15 +295,26 @@ void refresh_damage_ui(void)
     lv_color_t bg_color;
     int player_index;
     int delta = damage_pending_delta();
+    bool is_partner;
+    const counter_definition_t *definition;
 
     if (selected_enemy < 0 || selected_enemy >= active_enemy_count) return;
 
     player_index = get_cmd_target_player_index(selected_enemy);
+    is_partner = get_cmd_row_is_partner(selected_enemy);
+    definition = get_counter_definition(
+        is_partner ? COUNTER_TYPE_PARTNER_TAX : COUNTER_TYPE_COMMANDER_TAX);
     bg_color = get_player_active_color(player_index);
     text_color = get_player_text_color(player_index);
     lv_label_set_text(label_damage_title, player_names[player_index]);
+    lv_label_set_text(label_damage_badge,
+                      definition != NULL && definition->icon_text != NULL
+                          ? definition->icon_text : "");
     lv_obj_set_style_bg_color(screen_damage, bg_color, 0);
     lv_obj_set_style_text_color(label_damage_title, text_color, 0);
+    lv_obj_set_style_text_color(label_damage_badge, text_color, 0);
+    lv_obj_align_to(label_damage_badge, label_damage_title,
+                    LV_ALIGN_OUT_LEFT_MID, -5, 0);
     lv_obj_set_style_text_color(label_damage_hint, text_color, 0);
 
     snprintf(buf, sizeof(buf), "Damage: %d", enemies[selected_enemy].damage);
@@ -318,6 +354,8 @@ void back_to_main(void)
 
 void open_select_screen(void)
 {
+    if (cmd_damage_target >= 0)
+        prepare_cmd_damage_for_player(cmd_damage_target);
     refresh_select_ui();
     load_screen_if_needed(screen_select);
 }
@@ -523,7 +561,7 @@ void build_select_screen(void)
     lv_obj_set_style_pad_all(container, 0, 0);
     lv_obj_set_scrollbar_mode(container, LV_SCROLLBAR_MODE_AUTO);
 
-    for (i = 0; i < MAX_ENEMY_COUNT; i++) {
+    for (i = 0; i < MAX_CMD_DAMAGE_ROWS; i++) {
         select_rows[i] = lv_btn_create(container);
         lv_obj_remove_style_all(select_rows[i]);
         lv_obj_set_style_bg_opa(select_rows[i], LV_OPA_COVER, 0);
@@ -540,6 +578,12 @@ void build_select_screen(void)
         lv_obj_set_style_text_font(label_enemy_damage[i], &lv_font_montserrat_22, 0);
         lv_obj_set_style_text_color(label_enemy_damage[i], lv_palette_main(LV_PALETTE_RED), 0);
         lv_obj_align(label_enemy_damage[i], LV_ALIGN_RIGHT_MID, -16, 0);
+
+        label_enemy_badge[i] = lv_label_create(select_rows[i]);
+        lv_label_set_text(label_enemy_badge[i], "");
+        lv_obj_set_style_text_font(label_enemy_badge[i], &mana_counter_icons_16, 0);
+        lv_obj_set_style_text_color(label_enemy_badge[i], lv_color_white(), 0);
+        lv_obj_align(label_enemy_badge[i], LV_ALIGN_TOP_LEFT, 5, 3);
     }
 }
 
@@ -556,6 +600,13 @@ void build_damage_screen(void)
     lv_obj_set_style_text_color(label_damage_title, lv_color_white(), 0);
     lv_obj_set_style_text_font(label_damage_title, &lv_font_montserrat_22, 0);
     lv_obj_align(label_damage_title, LV_ALIGN_TOP_MID, 0, 28);
+
+    label_damage_badge = lv_label_create(screen_damage);
+    lv_label_set_text(label_damage_badge, "");
+    lv_obj_set_style_text_color(label_damage_badge, lv_color_white(), 0);
+    lv_obj_set_style_text_font(label_damage_badge, &mana_counter_icons_16, 0);
+    lv_obj_align_to(label_damage_badge, label_damage_title,
+                    LV_ALIGN_OUT_LEFT_MID, -5, 0);
 
     label_damage_value = lv_label_create(screen_damage);
     lv_label_set_text(label_damage_value, "Damage: 0");

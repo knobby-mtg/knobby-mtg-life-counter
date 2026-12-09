@@ -19,14 +19,16 @@
 
 #define NET_SYNC_ELIM      0x01 /* eliminated flag bits */
 #define NET_SYNC_ELIM_MANUAL 0x02
+#define NET_SYNC_HAS_PARTNER 0x01
 
 typedef struct __attribute__((packed)) {
     uint16_t version;    /* per-player Lamport version, wraps (serial arithmetic) */
     int16_t  life;
     int16_t  counters[4];                    /* == COUNTER_TYPE_COUNT */
     uint8_t  cmd_damage[NET_SYNC_MAX_SOURCES]; /* column of cmd_damage_totals */
+    uint8_t  cmd_damage_partner[NET_SYNC_MAX_PLAYERS]; /* partner damage column */
     uint8_t  eliminated;                     /* NET_SYNC_ELIM* bits */
-    uint8_t  reserved;                       /* keeps u16 fields even-aligned */
+    uint8_t  flags;                          /* NET_SYNC_HAS_PARTNER */
 } net_sync_player_t;
 
 typedef struct __attribute__((packed)) {
@@ -54,6 +56,7 @@ void net_sync_fill_state(net_sync_state_t *out);
 void net_sync_apply_state(const net_sync_state_t *in, int wins_ties);
 void net_sync_fill_names(net_sync_names_t *out);
 void net_sync_apply_names(const net_sync_names_t *in, int wins_ties);
+void net_sync_commit_player(int player); /* player-block edit: bump + broadcast */
 void net_sync_commit_names(void);   /* rename hook: bump + broadcast */
 void net_sync_begin_game(void);     /* host: new epoch, fresh versions */
 void net_sync_reset_versions(void); /* joiner: forget all, adopt the table */

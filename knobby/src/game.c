@@ -3,18 +3,21 @@
 #include "damage_log.h"
 #include "esp_random.h"
 #include "net_sync.h"
+#include "ui_1p.h"
+#include "ui_player_menu.h"
 // Forward declarations for UI refresh (defined in screen modules)
 extern void refresh_player_ui(void);
 extern void refresh_select_ui(void);
 extern void refresh_damage_ui(void);
 extern void refresh_all_damage_ui(void);
 extern void refresh_rename_ui(void);
+extern void refresh_counter_menu_ui(void);
 extern void select_kick_timer(void);
 
 // ---------- state ----------
 int active_enemy_count = 3;
 
-enemy_state_t enemies[MAX_ENEMY_COUNT] = {
+enemy_state_t enemies[MAX_CMD_DAMAGE_ROWS] = {
     {"P1", 0}, {"P2", 0}, {"P3", 0}, {"P4", 0},
     {"P5", 0}, {"P6", 0}, {"P7", 0}
 };
@@ -29,8 +32,16 @@ char player_names[MAX_GAME_PLAYERS][16] = {
 };
 int menu_player = 0;
 int cmd_damage_totals[MAX_GAME_PLAYERS][MAX_DISPLAY_PLAYERS] = {{0}};
+bool player_has_partner[MAX_DISPLAY_PLAYERS] = {false};
+int cmd_damage_partner_totals[MAX_DISPLAY_PLAYERS][MAX_DISPLAY_PLAYERS] = {{0}};
 int all_damage_value = 0;
 int cmd_damage_target = -1;
+typedef struct {
+    int8_t player;
+    bool is_partner;
+} cmd_damage_row_t;
+
+static cmd_damage_row_t cmd_damage_rows[MAX_CMD_DAMAGE_ROWS];
 static int damage_start_value = 0;
 int pending_life_delta = 0;
 bool life_preview_active = false;
@@ -68,8 +79,9 @@ static uint16_t names_version = 0;
 
 static void clear_player_elimination_action(int player);
 
-static void net_sync_commit_player(int player)
+void net_sync_commit_player(int player)
 {
+    if (player < 0 || player >= MAX_DISPLAY_PLAYERS) return;
     player_version[player]++;
     net_sync_send_state();
 }
@@ -150,8 +162,11 @@ void undo_elimination_action(int player)
     if (action.event_type == LOG_EVT_LIFE) {
         undo_life_change(player, action.delta);
     } else if (action.event_type == LOG_EVT_CMD_DAMAGE) {
+        int source = action.source;
+        bool is_partner = (source & CMD_DAMAGE_PARTNER_FLAG) != 0;
+        source &= ~CMD_DAMAGE_PARTNER_FLAG;
         undo_life_change(player, action.delta);
-        undo_cmd_damage(action.source, player, action.delta);
+        undo_cmd_damage(source, player, action.delta, is_partner);
     } else if (action.event_type == LOG_EVT_COUNTER) {
         undo_counter_change(player, action.source, action.delta);
     }
@@ -179,6 +194,12 @@ void check_player_elimination(int player)
                 if (i != player && cmd_damage_totals[i][player] >= 21) {
                     now_eliminated = true;
                     break;
+                }
+            }
+            for (int i = 0; !now_eliminated && i < MAX_DISPLAY_PLAYERS; i++) {
+                if (i != player && player_has_partner[i] &&
+                    cmd_damage_partner_totals[i][player] >= 21) {
+                    now_eliminated = true;
                 }
             }
             if (!now_eliminated && player_counters[player][COUNTER_TYPE_POISON] >= 10) {
@@ -247,6 +268,11 @@ void manual_uneliminate_player(int player)
         for (i = 0; i < MAX_GAME_PLAYERS; i++) {
             if (cmd_damage_totals[i][player] > 20)
                 cmd_damage_totals[i][player] = 20;
+        }
+        for (i = 0; i < MAX_DISPLAY_PLAYERS; i++) {
+            if (player_has_partner[i] &&
+                cmd_damage_partner_totals[i][player] > 20)
+                cmd_damage_partner_totals[i][player] = 20;
         }
     }
     net_sync_commit_player(player);
@@ -383,17 +409,21 @@ int get_cmd_target_player_index(int row)
     int count = 0;
     int i;
 
-    if (row < 0 || row >= active_enemy_count) return row;
+    if (row < 0) return row;
 
     if (cmd_damage_target >= 0) {
-        skip_player = cmd_damage_target;
-    } else {
-        /* No explicit target — only hidden-screen repaints and the
-           sim's direct navigation reach this (every live flow sets
-           cmd_damage_target first): map as if the owner, player 0,
-           were the target, so the enemy rows show players 1..n-1. */
-        skip_player = 0;
+        if (row >= active_enemy_count) return row;
+        return cmd_damage_rows[row].player;
     }
+
+    /* No explicit target — only hidden-screen repaints and the
+       sim's direct navigation reach this (every live flow sets
+       cmd_damage_target first): map as if the owner, player 0,
+       were the target, with no Partner rows. */
+    if (num < 1) num = 1;
+    if (num > MAX_GAME_PLAYERS) num = MAX_GAME_PLAYERS;
+    if (row >= num - 1) return row;
+    skip_player = 0;
 
     for (i = 0; i < num; i++) {
         if (i == skip_player) continue;
@@ -402,6 +432,13 @@ int get_cmd_target_player_index(int row)
     }
 
     return row;
+}
+
+bool get_cmd_row_is_partner(int row)
+{
+    if (cmd_damage_target < 0) return false;
+    if (row < 0 || row >= active_enemy_count) return false;
+    return cmd_damage_rows[row].is_partner;
 }
 
 const counter_definition_t *get_counter_definition(counter_type_t type)
@@ -415,6 +452,13 @@ bool counter_type_is_enabled(counter_type_t type)
     const counter_definition_t *definition = get_counter_definition(type);
 
     return (definition != NULL) && definition->enabled;
+}
+
+bool counter_type_available_for_player(int player, counter_type_t type)
+{
+    if (player < 0 || player >= MAX_DISPLAY_PLAYERS) return false;
+    return counter_type_is_enabled(type) &&
+           (type != COUNTER_TYPE_PARTNER_TAX || player_has_partner[player]);
 }
 
 int get_counter_value(int player, counter_type_t type)
@@ -457,6 +501,7 @@ int apply_counter_edit(void)
 
     if (player < 0 || player >= MAX_DISPLAY_PLAYERS) return 0;
     if (counter_edit_type < 0 || counter_edit_type >= COUNTER_TYPE_COUNT) return 0;
+    if (!counter_type_available_for_player(player, counter_edit_type)) return 0;
     /* Same remote-elimination race guard as damage_apply. */
     if (player_eliminated[player]) return 0;
 
@@ -603,6 +648,9 @@ void damage_apply(void)
 {
     int delta;
     int source;
+    int damage_total;
+    int logged_source;
+    bool is_partner;
 
     if (selected_enemy < 0 || selected_enemy >= active_enemy_count) return;
     if (cmd_damage_target < 0 || cmd_damage_target >= MAX_DISPLAY_PLAYERS) return;
@@ -616,11 +664,22 @@ void damage_apply(void)
     if (delta == 0) return;
 
     source = get_cmd_target_player_index(selected_enemy);
-    cmd_damage_totals[source][cmd_damage_target] = enemies[selected_enemy].damage;
-    damage_log_add(cmd_damage_target, -delta, LOG_EVT_CMD_DAMAGE, source);
+    is_partner = get_cmd_row_is_partner(selected_enemy);
+    if (source < 0 || source >= MAX_GAME_PLAYERS) return;
+    if (is_partner) {
+        if (source >= MAX_DISPLAY_PLAYERS || !player_has_partner[source]) return;
+        cmd_damage_partner_totals[source][cmd_damage_target] = enemies[selected_enemy].damage;
+        damage_total = cmd_damage_partner_totals[source][cmd_damage_target];
+    } else {
+        cmd_damage_totals[source][cmd_damage_target] = enemies[selected_enemy].damage;
+        damage_total = cmd_damage_totals[source][cmd_damage_target];
+    }
+    logged_source = source | (is_partner ? CMD_DAMAGE_PARTNER_FLAG : 0);
+    damage_log_add(cmd_damage_target, -delta, LOG_EVT_CMD_DAMAGE, logged_source);
     player_life[cmd_damage_target] = clamp_life(player_life[cmd_damage_target] - delta);
-    if (cmd_damage_totals[source][cmd_damage_target] >= 21 || player_life[cmd_damage_target] <= 0) {
-        set_player_elimination_action(cmd_damage_target, LOG_EVT_CMD_DAMAGE, source, -delta);
+    if (damage_total >= 21 || player_life[cmd_damage_target] <= 0) {
+        set_player_elimination_action(cmd_damage_target, LOG_EVT_CMD_DAMAGE,
+                                      logged_source, -delta);
     }
     check_player_elimination(cmd_damage_target);
     net_sync_commit_player(cmd_damage_target);
@@ -682,14 +741,30 @@ void prepare_cmd_damage_for_player(int target)
     int num = nvs_get_num_players();
 
     cmd_damage_target = target;
+    active_enemy_count = 0;
+    if (num < 0) num = 0;
+    if (num > MAX_GAME_PLAYERS) num = MAX_GAME_PLAYERS;
+    if (target < 0 || target >= MAX_DISPLAY_PLAYERS || target >= num) return;
 
     for (i = 0; i < num; i++) {
         if (i == target) continue;
-        if (row < MAX_ENEMY_COUNT) {
-            enemies[row].damage = cmd_damage_totals[i][target];
+        if (row >= MAX_CMD_DAMAGE_ROWS) break;
+
+        cmd_damage_rows[row].player = (int8_t)i;
+        cmd_damage_rows[row].is_partner = false;
+        enemies[row].damage = cmd_damage_totals[i][target];
+        row++;
+
+        if (i < MAX_DISPLAY_PLAYERS && player_has_partner[i] &&
+            row < MAX_CMD_DAMAGE_ROWS) {
+            cmd_damage_rows[row].player = (int8_t)i;
+            cmd_damage_rows[row].is_partner = true;
+            enemies[row].damage = cmd_damage_partner_totals[i][target];
             row++;
         }
     }
+
+    active_enemy_count = row;
 }
 
 void change_all_damage(int delta)
@@ -711,13 +786,20 @@ void undo_life_change(int player, int delta)
     refresh_select_ui();
 }
 
-void undo_cmd_damage(int source, int target, int delta)
+void undo_cmd_damage(int source, int target, int delta, bool is_partner)
 {
     if (source < 0 || source >= MAX_GAME_PLAYERS) return;
     if (target < 0 || target >= MAX_DISPLAY_PLAYERS) return;
-    cmd_damage_totals[source][target] += delta;
-    if (cmd_damage_totals[source][target] < 0)
-        cmd_damage_totals[source][target] = 0;
+    if (is_partner) {
+        if (source >= MAX_DISPLAY_PLAYERS) return;
+        cmd_damage_partner_totals[source][target] += delta;
+        if (cmd_damage_partner_totals[source][target] < 0)
+            cmd_damage_partner_totals[source][target] = 0;
+    } else {
+        cmd_damage_totals[source][target] += delta;
+        if (cmd_damage_totals[source][target] < 0)
+            cmd_damage_totals[source][target] = 0;
+    }
     check_player_elimination(target);
     net_sync_commit_player(target);
 }
@@ -749,6 +831,8 @@ void knob_life_reset(void)
     if (active_enemy_count > MAX_ENEMY_COUNT) active_enemy_count = MAX_ENEMY_COUNT;
 
     damage_log_reset();
+    memset(player_has_partner, 0, sizeof(player_has_partner));
+    memset(cmd_damage_partner_totals, 0, sizeof(cmd_damage_partner_totals));
 
     pending_life_delta = 0;
     selection_clear();
@@ -756,7 +840,7 @@ void knob_life_reset(void)
     selected_enemy = -1;
     dice_result = 0;
 
-    for (i = 0; i < MAX_ENEMY_COUNT; i++) {
+    for (i = 0; i < MAX_CMD_DAMAGE_ROWS; i++) {
         enemies[i].damage = 0;
     }
 
@@ -794,6 +878,9 @@ void knob_life_init(void)
     active_enemy_count = num - 1;
     if (active_enemy_count < 0) active_enemy_count = 0;
     if (active_enemy_count > MAX_ENEMY_COUNT) active_enemy_count = MAX_ENEMY_COUNT;
+
+    memset(player_has_partner, 0, sizeof(player_has_partner));
+    memset(cmd_damage_partner_totals, 0, sizeof(cmd_damage_partner_totals));
 
     for (i = 0; i < MAX_DISPLAY_PLAYERS; i++) {
         player_life[i] = starting_life;
@@ -891,6 +978,8 @@ _Static_assert(NET_SYNC_MAX_PLAYERS == MAX_DISPLAY_PLAYERS, "packet layout");
 _Static_assert(NET_SYNC_MAX_SOURCES == MAX_GAME_PLAYERS, "packet layout");
 _Static_assert(sizeof(((net_sync_player_t *)0)->counters) / sizeof(int16_t)
                == COUNTER_TYPE_COUNT, "packet layout");
+_Static_assert(sizeof(((net_sync_player_t *)0)->cmd_damage_partner)
+               == MAX_DISPLAY_PLAYERS, "packet layout");
 _Static_assert(sizeof(((net_sync_names_t *)0)->names) == sizeof(player_names),
                "packet layout");
 
@@ -950,6 +1039,12 @@ void net_sync_fill_state(net_sync_state_t *out)
             int v = cmd_damage_totals[s][p];
             rp->cmd_damage[s] = (uint8_t)((v < 0) ? 0 : (v > 255) ? 255 : v);
         }
+        for (s = 0; s < MAX_DISPLAY_PLAYERS; s++) {
+            int v = cmd_damage_partner_totals[s][p];
+            rp->cmd_damage_partner[s] =
+                (uint8_t)((v < 0) ? 0 : (v > 255) ? 255 : v);
+        }
+        if (player_has_partner[p]) rp->flags |= NET_SYNC_HAS_PARTNER;
         if (player_eliminated[p]) rp->eliminated |= NET_SYNC_ELIM;
         if (player_manually_eliminated[p]) rp->eliminated |= NET_SYNC_ELIM_MANUAL;
     }
@@ -972,9 +1067,21 @@ void net_sync_fill_state(net_sync_state_t *out)
 void net_sync_apply_state(const net_sync_state_t *in, int wins_ties)
 {
     bool changed = false;
+    bool active_partner_rows_changed = false;
+    bool active_partner_edit_changed = false;
+    bool active_target_partner_data_changed = false;
+    bool partner_setting_changed = false;
     bool remote_stale = false;
     int16_t epoch_newer = (int16_t)(in->epoch - game_epoch);
     int p, s, c;
+    int active_source = -1;
+    bool active_partner = false;
+
+    if (cmd_damage_target >= 0 && selected_enemy >= 0 &&
+        selected_enemy < active_enemy_count) {
+        active_source = get_cmd_target_player_index(selected_enemy);
+        active_partner = get_cmd_row_is_partner(selected_enemy);
+    }
 
     if (epoch_newer < 0) {
         net_sync_send_reply();
@@ -995,6 +1102,7 @@ void net_sync_apply_state(const net_sync_state_t *in, int wins_ties)
         int16_t newer = (int16_t)(rp->version - player_version[p]);
         bool was_eliminated = player_eliminated[p];
         bool now_eliminated = (rp->eliminated & NET_SYNC_ELIM) != 0;
+        bool has_partner = (rp->flags & NET_SYNC_HAS_PARTNER) != 0;
         bool p_changed = false;
         int life = clamp_life(rp->life);
 
@@ -1038,6 +1146,25 @@ void net_sync_apply_state(const net_sync_state_t *in, int wins_ties)
                 p_changed = true;
             }
         }
+        for (s = 0; s < MAX_DISPLAY_PLAYERS; s++) {
+            if (cmd_damage_partner_totals[s][p] != rp->cmd_damage_partner[s]) {
+                cmd_damage_partner_totals[s][p] = rp->cmd_damage_partner[s];
+                p_changed = true;
+                if (p == cmd_damage_target) {
+                    active_target_partner_data_changed = true;
+                    if (active_partner && s == active_source)
+                        active_partner_edit_changed = true;
+                }
+            }
+        }
+        if (player_has_partner[p] != has_partner) {
+            player_has_partner[p] = has_partner;
+            p_changed = true;
+            if (p == menu_player)
+                partner_setting_changed = true;
+            if (cmd_damage_target >= 0 && p != cmd_damage_target)
+                active_partner_rows_changed = true;
+        }
         if (was_eliminated != now_eliminated) {
             player_eliminated[p] = now_eliminated;
             if (!now_eliminated) {
@@ -1063,8 +1190,27 @@ void net_sync_apply_state(const net_sync_state_t *in, int wins_ties)
     }
 
     if (changed) {
+        if (cmd_damage_target >= 0) {
+            if (lv_scr_act() == screen_damage &&
+                (active_partner_rows_changed || active_partner_edit_changed)) {
+                damage_cancel();
+                selected_enemy = -1;
+                open_select_screen();
+            } else if (lv_scr_act() == screen_select &&
+                       (active_partner_rows_changed ||
+                        active_target_partner_data_changed)) {
+                open_select_screen();
+            } else if (lv_scr_act() != screen_damage &&
+                       (active_partner_rows_changed ||
+                        active_target_partner_data_changed)) {
+                prepare_cmd_damage_for_player(cmd_damage_target);
+            }
+        }
+        if (partner_setting_changed)
+            refresh_player_partner_menu_ui();
         refresh_player_ui();
         refresh_select_ui();
+        refresh_counter_menu_ui();
     }
     /* The sender is behind and we adopted nothing: answer immediately
        so its lost-update window is one exchange, not a 5s beacon. */

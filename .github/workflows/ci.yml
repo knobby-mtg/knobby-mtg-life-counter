@@ -22,14 +22,14 @@ jobs:
           path: |
             ~/.arduino15/packages
             ~/Arduino/libraries
-          key: ${{ runner.os }}-arduino-deps-${{ hashFiles('README.md') }}
+          key: ${{ runner.os }}-arduino-deps-esp32-3.3.13-${{ hashFiles('Makefile', 'CONTRIBUTING.md') }}
           restore-keys: |
-            ${{ runner.os }}-arduino-deps-
+            ${{ runner.os }}-arduino-deps-esp32-3.3.13-
 
       - name: Install cores and libraries
         run: |
           arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-          arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.3.13 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli lib install lvgl@8.3.11
           arduino-cli lib install ESP32_Display_Panel@1.0.0
           arduino-cli lib install ESP32_IO_Expander@1.0.1

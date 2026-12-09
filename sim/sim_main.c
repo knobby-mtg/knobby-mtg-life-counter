@@ -150,7 +150,12 @@ static void nav_counter_edit(void) {
     refresh_counter_edit_ui();
     lv_scr_load(screen_counter_edit);
 }
-static void nav_color_menu(void)   { load_screen_if_needed(screen_player_color_menu); }
+static void nav_player_settings_page1(void) { open_player_settings_page(1); }
+static void nav_player_settings_page2(void) { open_player_settings_page(2); }
+static void nav_player_partner_menu(void) {
+    refresh_player_partner_menu_ui();
+    load_screen_if_needed(screen_player_partner_menu);
+}
 static void nav_color_picker(void) {
     player_color_index[menu_player] = 5;  /* show Orange as example */
     load_screen_if_needed(screen_player_color_picker);
@@ -182,7 +187,9 @@ static const screen_entry_t all_screens[] = {
     {"all-damage",    nav_all_damage},
     {"counters-menu", nav_counters_menu},
     {"counter-edit",  nav_counter_edit},
-    {"color-menu",    nav_color_menu},
+    {"player-settings-page1", nav_player_settings_page1},
+    {"player-settings-page2", nav_player_settings_page2},
+    {"player-partner-menu", nav_player_partner_menu},
     {"color-picker",  nav_color_picker},
     {"mana",          nav_mana},
     {NULL, NULL}
@@ -258,6 +265,10 @@ static void print_usage(void)
            "  --counter-delta <n>    Pending knob delta on counter-edit (default: 0)\n"
            "  --counter-player <n>   Player for counter-edit, 0-3 (default: 0)\n"
            "  --enemy-damage <csv>   Set commander damage per enemy row (e.g. 5,12,3)\n"
+           "  --partner-players <csv> Enable Partner Commander per tracked player (e.g. 1,1,0,0)\n"
+           "  --partner-counters <csv> Set Partner Tax per player (e.g. 5,3,0,2)\n"
+           "  --damage-row <n>       Select a commander-damage row on the damage screen\n"
+           "  --partner-log         Populate the event log with Partner damage entries\n"
            "  --damage-delta <n>     Pending knob delta on the damage screen (default: 0)\n"
            "  --all-damage-value <n> Value for all-damage screen (default: 5)\n"
            "  --menu-player <n>      Player index for player-menu, 0-3 (default: 0)\n"
@@ -278,7 +289,8 @@ static void print_usage(void)
            "  setting:<id>           Page hosting a setting (e.g. setting:autodim)\n"
            "  brightness battery rotate dice damage-log game-mode custom-life select\n"
            "  damage player-menu rename all-damage counters-menu counter-edit\n"
-           "  color-menu color-picker mana\n"
+           "  player-settings-page1 player-settings-page2 player-partner-menu\n"
+           "  color-picker mana\n"
            "\nIntrospection:\n"
            "  --print-settings-pages Print the number of settings pages and exit\n");
 }
@@ -350,8 +362,17 @@ int main(int argc, char *argv[])
     int counter_player_val = 0;
     int counter_delta_val = 0;
     int counter_delta_set = 0;
-    int enemy_damage_values[MAX_ENEMY_COUNT] = {0};
+    int enemy_damage_values[MAX_CMD_DAMAGE_ROWS] = {0};
     int enemy_damage_set = 0;
+    int partner_values[MAX_DISPLAY_PLAYERS] = {0};
+    int partner_count = 0;
+    int partner_values_set = 0;
+    int partner_counter_values[MAX_DISPLAY_PLAYERS] = {0};
+    int partner_counter_count = 0;
+    int partner_counter_values_set = 0;
+    int damage_row_val = 0;
+    int damage_row_set = 0;
+    int partner_log_set = 0;
     int damage_delta_val = 0;
     int damage_delta_set = 0;
     int all_damage_val = 5;
@@ -450,8 +471,20 @@ int main(int argc, char *argv[])
             counter_delta_val = atoi(argv[++i]);
             counter_delta_set = 1;
         } else if (strcmp(argv[i], "--enemy-damage") == 0 && i + 1 < argc) {
-            parse_csv_ints(argv[++i], enemy_damage_values, MAX_ENEMY_COUNT);
+            parse_csv_ints(argv[++i], enemy_damage_values, MAX_CMD_DAMAGE_ROWS);
             enemy_damage_set = 1;
+        } else if (strcmp(argv[i], "--partner-players") == 0 && i + 1 < argc) {
+            partner_count = parse_csv_ints(argv[++i], partner_values, MAX_DISPLAY_PLAYERS);
+            partner_values_set = 1;
+        } else if (strcmp(argv[i], "--partner-counters") == 0 && i + 1 < argc) {
+            partner_counter_count = parse_csv_ints(
+                argv[++i], partner_counter_values, MAX_DISPLAY_PLAYERS);
+            partner_counter_values_set = 1;
+        } else if (strcmp(argv[i], "--damage-row") == 0 && i + 1 < argc) {
+            damage_row_val = atoi(argv[++i]);
+            damage_row_set = 1;
+        } else if (strcmp(argv[i], "--partner-log") == 0) {
+            partner_log_set = 1;
         } else if (strcmp(argv[i], "--damage-delta") == 0 && i + 1 < argc) {
             damage_delta_val = atoi(argv[++i]);
             damage_delta_set = 1;
@@ -534,6 +567,14 @@ int main(int argc, char *argv[])
                     snprintf(player_names[i], sizeof(player_names[i]), "%s", name_values[i]); \
             } \
         } \
+        if (partner_values_set) { \
+            for (i = 0; i < partner_count && i < MAX_DISPLAY_PLAYERS; i++) \
+                player_has_partner[i] = partner_values[i] != 0; \
+        } \
+        if (partner_counter_values_set) { \
+            for (i = 0; i < partner_counter_count && i < MAX_DISPLAY_PLAYERS; i++) \
+                player_counters[i][COUNTER_TYPE_PARTNER_TAX] = partner_counter_values[i]; \
+        } \
         if (selected_players_set) { \
             int j; \
             selection_clear(); \
@@ -572,6 +613,10 @@ int main(int argc, char *argv[])
         } \
         if (menu_player_set) { \
             menu_player = menu_player_val; \
+            if (lv_scr_act() == screen_player_partner_menu) \
+                refresh_player_partner_menu_ui(); \
+            if (lv_scr_act() == screen_counter_menu) \
+                refresh_counter_menu_ui(); \
             /* The live flow always enters the commander damage picker and \
                editor via the player menu, which targets the acting player; \
                mirror that so the enemy rows skip them (and so the menu \
@@ -582,11 +627,18 @@ int main(int argc, char *argv[])
             menu_facing_refresh(); \
         } \
         if (enemy_damage_set) { \
-            for (i = 0; i < MAX_ENEMY_COUNT; i++) \
+            for (i = 0; i < MAX_CMD_DAMAGE_ROWS; i++) \
                 enemies[i].damage = enemy_damage_values[i]; \
             damage_enter(); /* values are committed state, not a pending dial */ \
             refresh_select_ui(); \
             refresh_damage_ui(); \
+        } \
+        if (damage_row_set && lv_scr_act() == screen_damage) { \
+            if (damage_row_val >= 0 && damage_row_val < active_enemy_count) { \
+                selected_enemy = damage_row_val; \
+                damage_enter(); \
+                refresh_damage_ui(); \
+            } \
         } \
         if (damage_delta_set) \
             add_damage_to_selected_enemy(damage_delta_val); \
@@ -606,6 +658,13 @@ int main(int argc, char *argv[])
             populate_random_counters(); \
         if (do_random_log) { \
             sim_populate_random_log(); \
+            open_damage_log_screen(); \
+        } \
+        if (partner_log_set) { \
+            damage_log_reset(); \
+            damage_log_add(1, -7, LOG_EVT_CMD_DAMAGE, 0 | CMD_DAMAGE_PARTNER_FLAG); \
+            damage_log_add(2, -4, LOG_EVT_CMD_DAMAGE, 1 | CMD_DAMAGE_PARTNER_FLAG); \
+            damage_log_add(3, -11, LOG_EVT_CMD_DAMAGE, 2 | CMD_DAMAGE_PARTNER_FLAG); \
             open_damage_log_screen(); \
         } \
         if (turn_number_set) { \

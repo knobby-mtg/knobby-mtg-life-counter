@@ -10,6 +10,11 @@ MAKE ?= make
 # ARDUINO_CLI is set by config.mk (defaults to 'arduino-cli' in PATH)
 FQBN        := esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio,PartitionScheme=custom
 EXTRA_URLS  := https://espressif.github.io/arduino-esp32/package_esp32_index.json
+ESP32_CORE  := esp32:esp32@3.3.13
+LVGL_LIB    := lvgl@8.3.11
+DISPLAY_LIB := ESP32_Display_Panel@1.0.0
+IO_EXP_LIB  := ESP32_IO_Expander@1.0.1
+UTILS_LIB   := esp-lib-utils@0.1.2
 
 .PHONY: help firmware firmware-flash firmware-deps check-arduino \
         screenshot generate-matrix sim sim-gui sim-clean clean
@@ -51,11 +56,11 @@ check-arduino:
 
 firmware-deps: check-arduino
 	$(ARDUINO_CLI) core update-index --additional-urls $(EXTRA_URLS)
-	$(ARDUINO_CLI) core install esp32:esp32 --additional-urls $(EXTRA_URLS)
-	$(ARDUINO_CLI) lib install lvgl@8.3.11
-	$(ARDUINO_CLI) lib install ESP32_Display_Panel@1.0.0
-	$(ARDUINO_CLI) lib install ESP32_IO_Expander@1.0.1
-	$(ARDUINO_CLI) lib install esp-lib-utils@0.1.2
+	$(ARDUINO_CLI) core install $(ESP32_CORE) --additional-urls $(EXTRA_URLS)
+	$(ARDUINO_CLI) lib install $(LVGL_LIB)
+	$(ARDUINO_CLI) lib install $(DISPLAY_LIB)
+	$(ARDUINO_CLI) lib install $(IO_EXP_LIB)
+	$(ARDUINO_CLI) lib install $(UTILS_LIB)
 
 firmware: check-arduino
 	$(ARDUINO_CLI) compile --fqbn "$(FQBN)" knobby
