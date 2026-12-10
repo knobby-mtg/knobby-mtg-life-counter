@@ -10,6 +10,7 @@ extern lv_obj_t *screen_settings;
 extern lv_obj_t *screen_battery;
 extern lv_obj_t *screen_rotate;
 extern lv_obj_t *screen_table_sync;
+extern lv_obj_t *screen_developer;
 
 // ---------- declarative settings ----------
 /* One table in settings.c defines every user setting; pages and

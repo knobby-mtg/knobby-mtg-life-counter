@@ -10,13 +10,14 @@ MAKE ?= make
 # ARDUINO_CLI is set by config.mk (defaults to 'arduino-cli' in PATH)
 FQBN        := esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio,PartitionScheme=custom
 EXTRA_URLS  := https://espressif.github.io/arduino-esp32/package_esp32_index.json
-ESP32_CORE  := esp32:esp32@3.3.13
+ESP32_CORE  := esp32:esp32@4.0.0
 LVGL_LIB    := lvgl@8.3.11
-DISPLAY_LIB := ESP32_Display_Panel@1.0.0
-IO_EXP_LIB  := ESP32_IO_Expander@1.0.1
-UTILS_LIB   := esp-lib-utils@0.1.2
+DISPLAY_LIB := ESP32_Display_Panel@2.0.0
+IO_EXP_LIB  := ESP32_IO_Expander@2.0.0
+UTILS_LIB   := esp-lib-utils@0.2.3
+PYTHON      ?= python3
 
-.PHONY: help firmware firmware-flash firmware-deps check-arduino \
+.PHONY: help firmware firmware-flash firmware-deps generate-build-info check-arduino \
         screenshot generate-matrix sim sim-gui sim-clean clean
 
 help:
@@ -62,7 +63,10 @@ firmware-deps: check-arduino
 	$(ARDUINO_CLI) lib install $(IO_EXP_LIB)
 	$(ARDUINO_CLI) lib install $(UTILS_LIB)
 
-firmware: check-arduino
+generate-build-info:
+	$(PYTHON) tools/generate_build_info.py --makefile Makefile --output knobby/build_info.h
+
+firmware: check-arduino generate-build-info
 	$(ARDUINO_CLI) compile --fqbn "$(FQBN)" knobby
 
 firmware-flash: check-arduino
@@ -76,12 +80,12 @@ firmware-flash: check-arduino
 
 # ---- Simulator targets (delegate to sim/) ----
 
-sim:
+sim: generate-build-info
 	$(MAKE) -C sim gui
 
 sim-gui: sim
 
-sim-web-build:
+sim-web-build: generate-build-info
 	$(MAKE) -C sim web
 
 sim-web-run:
@@ -89,10 +93,10 @@ sim-web-run:
 	@echo "[INFO] Premi Ctrl+C per fermare il server."
 	$(PYTHON) -m http.server 8000 --directory .
 
-screenshot:
+screenshot: generate-build-info
 	$(MAKE) -C sim screenshot ARGS="$(ARGS)"
 
-generate-matrix:
+generate-matrix: generate-build-info
 	$(MAKE) -C sim generate-matrix
 
 sim-clean:

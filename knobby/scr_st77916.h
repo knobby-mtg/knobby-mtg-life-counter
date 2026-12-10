@@ -3,7 +3,6 @@
 
 #include "pincfg.h"
 #include <lvgl.h>
-#include <ESP_IOExpander_Library.h>
 #include <ESP_Panel_Library.h>
 // #include "bidi_switch_knob.h"
 #include "knob.h"
@@ -482,7 +481,7 @@ void scr_lvgl_init()
       .duty_resolution = LEDC_TIMER_10_BIT,
       .timer_num = LEDC_TIMER_0,
       .freq_hz = 5000,
-      .clk_cfg = LEDC_USE_RTC8M_CLK};
+      .clk_cfg = LEDC_USE_RC_FAST_CLK};
   ESP_ERROR_CHECK(ledc_timer_config(&ledc_timer));
 
   ledc_channel_config_t ledc_channel = {
