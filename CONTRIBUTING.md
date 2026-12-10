@@ -30,6 +30,7 @@ the in-app build information automatically.
 
 **Compile:**
 ```bash
+make generate-build-info
 arduino-cli compile \
   --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio,PartitionScheme=custom" \
 ```

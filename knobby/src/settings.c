@@ -13,7 +13,16 @@
 #include "ui_1p.h"
 #include "ui_mp.h"
 #include "ui_player_menu.h"
+#if __has_include("../build_info.h")
 #include "../build_info.h"
+#else
+#define KNOBBY_APP_VERSION "unknown"
+#define KNOBBY_ESP32_CORE_VERSION "unknown"
+#define KNOBBY_LVGL_VERSION "unknown"
+#define KNOBBY_DISPLAY_PANEL_VERSION "unknown"
+#define KNOBBY_IO_EXPANDER_VERSION "unknown"
+#define KNOBBY_ESP_LIB_UTILS_VERSION "unknown"
+#endif
 
 // Forward declarations for cross-module calls
 extern void reset_all_values(void);
@@ -26,6 +35,8 @@ lv_obj_t *screen_settings = NULL;
 lv_obj_t *screen_battery = NULL;
 lv_obj_t *screen_rotate = NULL;
 lv_obj_t *screen_developer = NULL;
+static lv_obj_t *developer_origin_page = NULL;
+static bool developer_open_requested = false;
 
 // ---------- widgets ----------
 static lv_obj_t *arc_brightness = NULL;
@@ -526,6 +537,11 @@ static void event_setting_item(lv_event_t *e)
 
 static void event_setting_more(lv_event_t *e)
 {
+    if (developer_open_requested) {
+        developer_open_requested = false;
+        return;
+    }
+
     int page = (int)(intptr_t)lv_event_get_user_data(e);
     if (page >= 0 && page < settings_page_count)
         lv_scr_load(settings_pages[page]);
@@ -533,7 +549,9 @@ static void event_setting_more(lv_event_t *e)
 
 static void event_setting_developer(lv_event_t *e)
 {
-    (void)e;
+    lv_obj_t *target = lv_event_get_target(e);
+    developer_origin_page = lv_obj_get_parent(target);
+    developer_open_requested = true;
     lv_scr_load(screen_developer);
 }
 
@@ -621,7 +639,8 @@ bool settings_handle_back(lv_obj_t *screen)
     int i;
 
     if (screen == screen_developer) {
-        lv_scr_load(settings_pages[0]);
+        lv_scr_load(developer_origin_page != NULL ? developer_origin_page : settings_pages[0]);
+        developer_origin_page = NULL;
         return true;
     }
 
