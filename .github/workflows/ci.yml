@@ -11,29 +11,32 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       
       - name: Setup Arduino CLI
         uses: arduino/setup-arduino-cli@v2
 
       - name: Cache arduino cores and libraries
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.arduino15/packages
             ~/Arduino/libraries
-          key: ${{ runner.os }}-arduino-deps-esp32-3.3.13-${{ hashFiles('Makefile', 'CONTRIBUTING.md') }}
+          key: ${{ runner.os }}-arduino-deps-esp32-4.0.0-display-2.0.0-${{ hashFiles('Makefile', 'CONTRIBUTING.md') }}
           restore-keys: |
-            ${{ runner.os }}-arduino-deps-esp32-3.3.13-
+            ${{ runner.os }}-arduino-deps-esp32-4.0.0-
 
       - name: Install cores and libraries
         run: |
           arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-          arduino-cli core install esp32:esp32@3.3.13 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@4.0.0 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli lib install lvgl@8.3.11
-          arduino-cli lib install ESP32_Display_Panel@1.0.0
-          arduino-cli lib install ESP32_IO_Expander@1.0.1
-          arduino-cli lib install esp-lib-utils@0.1.2
+          arduino-cli lib install ESP32_Display_Panel@2.0.0
+          arduino-cli lib install ESP32_IO_Expander@2.0.0
+          arduino-cli lib install esp-lib-utils@0.2.3
+
+      - name: Generate build information
+        run: python3 tools/generate_build_info.py --makefile Makefile --output knobby/build_info.h
 
       - name: Compile with arduino-cli
         run: |

@@ -62,6 +62,7 @@ build/libraries/
 
 # Misc
 *.tmp
+knobby/build_info.h
 
 # Node modules (lv_font_conv installed locally for font generation)
 node_modules/

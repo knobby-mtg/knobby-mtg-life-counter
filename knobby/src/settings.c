@@ -13,6 +13,16 @@
 #include "ui_1p.h"
 #include "ui_mp.h"
 #include "ui_player_menu.h"
+#if __has_include("../build_info.h")
+#include "../build_info.h"
+#else
+#define KNOBBY_APP_VERSION "unknown"
+#define KNOBBY_ESP32_CORE_VERSION "unknown"
+#define KNOBBY_LVGL_VERSION "unknown"
+#define KNOBBY_DISPLAY_PANEL_VERSION "unknown"
+#define KNOBBY_IO_EXPANDER_VERSION "unknown"
+#define KNOBBY_ESP_LIB_UTILS_VERSION "unknown"
+#endif
 
 // Forward declarations for cross-module calls
 extern void reset_all_values(void);
@@ -24,6 +34,9 @@ lv_obj_t *screen_tools_menu = NULL;
 lv_obj_t *screen_settings = NULL;
 lv_obj_t *screen_battery = NULL;
 lv_obj_t *screen_rotate = NULL;
+lv_obj_t *screen_developer = NULL;
+static lv_obj_t *developer_origin_page = NULL;
+static bool developer_open_requested = false;
 
 // ---------- widgets ----------
 static lv_obj_t *arc_brightness = NULL;
@@ -524,9 +537,56 @@ static void event_setting_item(lv_event_t *e)
 
 static void event_setting_more(lv_event_t *e)
 {
+    if (developer_open_requested) {
+        developer_open_requested = false;
+        return;
+    }
+
     int page = (int)(intptr_t)lv_event_get_user_data(e);
     if (page >= 0 && page < settings_page_count)
         lv_scr_load(settings_pages[page]);
+}
+
+static void event_setting_developer(lv_event_t *e)
+{
+    lv_obj_t *target = lv_event_get_target(e);
+    developer_origin_page = lv_obj_get_parent(target);
+    developer_open_requested = true;
+    lv_scr_load(screen_developer);
+}
+
+static void build_developer_screen(void)
+{
+    char text[320];
+    lv_obj_t *label;
+
+    screen_developer = lv_obj_create(NULL);
+    lv_obj_set_size(screen_developer, 360, 360);
+    lv_obj_set_style_bg_color(screen_developer, lv_color_black(), 0);
+    lv_obj_set_style_border_width(screen_developer, 0, 0);
+    lv_obj_set_scrollbar_mode(screen_developer, LV_SCROLLBAR_MODE_OFF);
+
+    snprintf(text, sizeof(text),
+        "Developer\n"
+        "App %s\n"
+        "Core %s\n"
+        "LVGL %s\n"
+        "Display %s\n"
+        "IO Expander %s\n"
+        "Utils %s",
+        KNOBBY_APP_VERSION,
+        KNOBBY_ESP32_CORE_VERSION,
+        KNOBBY_LVGL_VERSION,
+        KNOBBY_DISPLAY_PANEL_VERSION,
+        KNOBBY_IO_EXPANDER_VERSION,
+        KNOBBY_ESP_LIB_UTILS_VERSION);
+
+    label = lv_label_create(screen_developer);
+    lv_label_set_text(label, text);
+    lv_obj_set_style_text_color(label, lv_color_white(), 0);
+    lv_obj_set_style_text_font(label, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(label);
 }
 
 /* Chunk the flat item list into quad pages: 3 items + "More" per page.
@@ -562,6 +622,8 @@ static void build_settings_pages(void)
         q[3].event = LV_EVENT_CLICKED;
         q[3].user_data = (void *)(intptr_t)((page + 1) % total_pages);
         build_quad_screen(&settings_pages[page], q);
+        lv_obj_add_event_cb(lv_obj_get_child(settings_pages[page], 3),
+            event_setting_developer, LV_EVENT_LONG_PRESSED, NULL);
         for (s = 0; s < on_page; s++) {
             setting_btns[first + s] = lv_obj_get_child(settings_pages[page], s);
             setting_lbls[first + s] = lv_obj_get_child(setting_btns[first + s], 0);
@@ -575,6 +637,12 @@ static void build_settings_pages(void)
 bool settings_handle_back(lv_obj_t *screen)
 {
     int i;
+
+    if (screen == screen_developer) {
+        lv_scr_load(developer_origin_page != NULL ? developer_origin_page : settings_pages[0]);
+        developer_origin_page = NULL;
+        return true;
+    }
 
     for (i = 0; i < SETTINGS_ITEM_COUNT; i++) {
         if (settings_items[i].nav_screen != NULL && screen == *settings_items[i].nav_screen) {
@@ -666,6 +734,7 @@ void build_quad_menus(void)
     build_quad_screen(&screen_tools_menu, tools_items);
 
     build_settings_pages();
+    build_developer_screen();
 }
 
 void build_settings_screen(void)

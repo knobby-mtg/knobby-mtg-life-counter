@@ -1,16 +1,13 @@
 #ifndef SIMULATOR  /* whole file is ESP32 hardware — excluded from sim/web builds */
 
 #include "board_detect.h"
-#include "driver/i2c.h"
+#include "driver/i2c_master.h"
 #include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include <string.h>
 #include <stdio.h>
 
 #define CST816S_ADDR    0x15
-#define I2C_PROBE_PORT  I2C_NUM_0
-
 /* ---- Board configurations ----
  * To add a new board:
  *   1. Add a board_pins_t struct below with all pin assignments and mirror flags
@@ -49,24 +46,19 @@ static bool probe_touch(const board_pins_t *candidate)
     vTaskDelay(pdMS_TO_TICKS(50));
 
     /* Set up temporary I2C master for probe */
-    i2c_config_t conf;
-    memset(&conf, 0, sizeof(conf));
-    conf.mode = I2C_MODE_MASTER;
-    conf.sda_io_num = sda;
-    conf.scl_io_num = scl;
-    conf.sda_pullup_en = GPIO_PULLUP_ENABLE;
-    conf.scl_pullup_en = GPIO_PULLUP_ENABLE;
-    conf.master.clk_speed = 100000;
+    i2c_master_bus_config_t conf = {};
+    conf.i2c_port = I2C_NUM_0;
+    conf.sda_io_num = (gpio_num_t)sda;
+    conf.scl_io_num = (gpio_num_t)scl;
+    conf.clk_source = I2C_CLK_SRC_DEFAULT;
+    conf.glitch_ignore_cnt = 7;
+    conf.trans_queue_depth = 0;
+    conf.flags.enable_internal_pullup = 1;
 
-    if (i2c_param_config(I2C_PROBE_PORT, &conf) == ESP_OK &&
-        i2c_driver_install(I2C_PROBE_PORT, I2C_MODE_MASTER, 0, 0, 0) == ESP_OK) {
-        i2c_cmd_handle_t cmd = i2c_cmd_link_create();
-        i2c_master_start(cmd);
-        i2c_master_write_byte(cmd, (CST816S_ADDR << 1) | I2C_MASTER_WRITE, true);
-        i2c_master_stop(cmd);
-        found = (i2c_master_cmd_begin(I2C_PROBE_PORT, cmd, pdMS_TO_TICKS(100)) == ESP_OK);
-        i2c_cmd_link_delete(cmd);
-        i2c_driver_delete(I2C_PROBE_PORT);
+    i2c_master_bus_handle_t bus = NULL;
+    if (i2c_new_master_bus(&conf, &bus) == ESP_OK) {
+        found = i2c_master_probe(bus, CST816S_ADDR, 100) == ESP_OK;
+        i2c_del_master_bus(bus);
     }
 
     /* Reset probed pins so they don't interfere with later init */

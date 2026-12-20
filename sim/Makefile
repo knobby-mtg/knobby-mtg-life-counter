@@ -68,24 +68,29 @@ ALL_SRCS_GUI := sim_sdl2.c sim_stubs.c $(KNOBBY_TOP_SRCS) $(KNOBBY_SRC_SRCS) $(F
 obj_name = $(BUILD)/$(subst :,_COL_,$(subst /,__,$(subst ..,UP,$(1:.c=.o))))
 ALL_OBJS := $(foreach src,$(ALL_SRCS),$(call obj_name,$(src)))
 ALL_OBJS_GUI := $(foreach src,$(ALL_SRCS_GUI),$(call obj_name,$(src)))
+$(ALL_OBJS): | generate-build-info
+$(ALL_OBJS_GUI): | generate-build-info
 
 # ---- Targets ----
 
-.PHONY: screenshot generate-matrix clean gui web sim-gui
+.PHONY: generate-build-info screenshot generate-matrix clean gui web sim-gui
+
+generate-build-info:
+	$(MAKE) -C .. generate-build-info PYTHON="$(PYTHON)"
 
 $(BIN): $(ALL_OBJS)
 	$(CC) $(ALL_OBJS) -o $@ $(LDFLAGS)
 
-sim-gui: $(BIN_GUI)
+sim-gui: generate-build-info $(BIN_GUI)
 	./$(BIN_GUI)
 
-gui: $(BIN_GUI)
+gui: generate-build-info $(BIN_GUI)
 	./$(BIN_GUI)
 
 $(BIN_GUI): $(ALL_OBJS_GUI)
 	$(CC) $(ALL_OBJS_GUI) -o $@ $(GUI_LDFLAGS)
 
-web:
+web: generate-build-info
 	$(PYTHON) gen_web_sources.py $(LVGL_PATH) $(KNOBBY)
 	$(EMCC) $(CFLAGS) -o knobby_web.js @web_sources.txt \
 		-s USE_SDL=2 -s WASM=1 \

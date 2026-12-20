@@ -20,16 +20,16 @@ static bool battery_voltage_has_value = false;
 
 extern "C" float knob_read_battery_voltage(void)
 {
-  uint32_t millivolts = 0;
-  uint32_t sum = 0;
-  uint32_t min_sample = UINT32_MAX;
-  uint32_t max_sample = 0;
+  int32_t millivolts = 0;
+  int64_t sum = 0;
+  int32_t min_sample = INT32_MAX;
+  int32_t max_sample = INT32_MIN;
   const int sample_count = 16;
   float measured_voltage = 0.0f;
 
   analogSetPinAttenuation(BATTERY_ADC_PIN_NUM, ADC_11db);
   for (int i = 0; i < sample_count; i++) {
-    uint32_t sample = analogReadMilliVolts(BATTERY_ADC_PIN_NUM);
+    int32_t sample = analogReadMilliVolts(BATTERY_ADC_PIN_NUM);
     sum += sample;
     if (sample < min_sample) min_sample = sample;
     if (sample > max_sample) max_sample = sample;
@@ -102,8 +102,8 @@ void setup()
   // Table Sync sessions are RAM-only: every boot starts with the radio
   // fully deinitialized until the user starts or joins a game.
 
-  // Keep RTC8M clock alive during light sleep so LEDC PWM (backlight) continues
-  esp_sleep_pd_config(ESP_PD_DOMAIN_RTC8M, ESP_PD_OPTION_ON);
+  // Keep the RC_FAST clock alive during light sleep so LEDC PWM (backlight) continues
+  esp_sleep_pd_config(ESP_PD_DOMAIN_RC_FAST, ESP_PD_OPTION_ON);
   gpio_sleep_sel_dis((gpio_num_t)TFT_BLK);
 
   // Configure light sleep wakeup sources
